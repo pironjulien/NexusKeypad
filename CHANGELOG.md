@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-01
+
 ### Fixed
 - Claude no longer shows a finished turn (sunglasses, end note) while its background commands still run, when the
   last line of its transcript was still being written as the turn ended: one unreadable line made the hook count no
@@ -1128,7 +1130,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.1...HEAD
+[1.10.1]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/pironjulien/NexusKeypad/compare/v1.9.19...v1.10.0
 [1.9.19]: https://github.com/pironjulien/NexusKeypad/compare/v1.9.18...v1.9.19
 [1.9.18]: https://github.com/pironjulien/NexusKeypad/compare/v1.9.17...v1.9.18
