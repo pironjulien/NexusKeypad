@@ -15,6 +15,24 @@ namespace Loupedeck.TrinitePlugin
         private static readonly String Dossier = Path.Combine(
             Environment.GetEnvironmentVariable("USERPROFILE") ?? "", ".nexus", "trinite", "captures");
 
+        // Les 5 dernières captures restent (et les PNG des versions d'avant partent). Une ancienne encore ouverte ailleurs
+        // (collée dans une appli, visionneuse) attend la capture suivante : sa suppression refusée faisait échouer la
+        // capture en cours, déjà écrite (« copy failed » à chaque appui tant que le fichier restait pris).
+        internal static void Elaguer(String dossier)
+        {
+            foreach (var vieille in new DirectoryInfo(dossier).EnumerateFiles("ecran-*").OrderByDescending(f => f.Name).Skip(5))
+            {
+                try
+                {
+                    vieille.Delete();
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // encore ouverte : supprimée à une prochaine capture
+                }
+            }
+        }
+
         // Rend le chemin du WebP de la capture, null si elle a échoué. Garde les 5 dernières captures.
         public static String? Capturer()
         {
@@ -60,11 +78,7 @@ namespace Loupedeck.TrinitePlugin
                 Marshal.Copy(pixels, 0, bitmap.GetPixels(), pixels.Length);
                 Directory.CreateDirectory(Dossier);
                 var fichier = ImageIa.Ecrire(bitmap, Path.Combine(Dossier, $"ecran-{DateTime.Now:yyyyMMdd-HHmmss-fff}"));
-                foreach (var vieille in new DirectoryInfo(Dossier).EnumerateFiles("ecran-*").OrderByDescending(f => f.Name).Skip(5))
-                {
-                    vieille.Delete(); // 5 captures (et les PNG des versions d'avant)
-                }
-
+                Elaguer(Dossier);
                 return fichier;
             }
             catch (Exception e)

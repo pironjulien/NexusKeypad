@@ -243,6 +243,11 @@ public sealed class SonTests : IDisposable
         File.AppendAllLines(journal, [Fin("b1", file: true)]);
         Verifier(HookProgram.TachesEnFond(journal, maintenant) == 1, "A queued notification ends its command.");
         Verifier(HookProgram.TachesEnFond(journal, maintenant.AddHours(3)) == 0, "A launch older than 2 h no longer counts.");
+        // The last line is still being written when the Stop hook reads the transcript: it only costs itself.
+        var coupe = Path.Combine(this._racine, "transcript-coupe.jsonl");
+        var entiere = Fin("b8", file: true);
+        File.WriteAllLines(coupe, [Lancement("b9", maintenant.AddMinutes(-1)), entiere[..(entiere.IndexOf("task-id", StringComparison.Ordinal) + 9)]]);
+        Verifier(HookProgram.TachesEnFond(coupe, maintenant) == 1, "A truncated line does not hide the commands already read.");
         Verifier(HookProgram.TachesEnFond(Path.Combine(this._racine, "absent.jsonl"), maintenant) == 0, "No transcript: nothing running.");
 
         var stop = Claude();

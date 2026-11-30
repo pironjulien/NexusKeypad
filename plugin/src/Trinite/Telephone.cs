@@ -125,19 +125,7 @@ namespace Loupedeck.TrinitePlugin
 #else
             var garde = new[] { this.Derniere?.Fichier, this._copiee, local };
 #endif
-            foreach (var vieux in new DirectoryInfo(Cache).EnumerateFiles().Where(f => f.Extension != ".part" && !garde.Contains(f.FullName))
-                .OrderByDescending(f => f.LastWriteTimeUtc).Skip(5))
-            {
-                try
-                {
-                    vieux.Delete();
-                }
-                catch (IOException)
-                {
-                    // encore ouverte (presse-papiers) : supprimée à la prochaine photo
-                }
-            }
-
+            Elaguer(Cache, garde, DateTime.UtcNow);
             var photo = new Photo(chemin, local, Miniature(local));
             this.Derniere = photo;
             Mesurer(chemin);
@@ -147,6 +135,29 @@ namespace Loupedeck.TrinitePlugin
                 Preparer(photo);
             }
 #endif
+        }
+
+        // Cache des photos : les 5 dernières et celles gardées. Un rapatriement en cours (.part) n'est jamais touché ; un
+        // .part de plus de 10 min est celui d'un plugin arrêté en plein « adb pull » (le service Logi est relancé à chaque
+        // extinction de l'écran) : personne ne le reprend, et plusieurs Mo restaient à chaque fois (une photo de 5,5 Mo
+        // le 30/11).
+        internal static void Elaguer(String cache, IEnumerable<String?> garde, DateTime maintenantUtc)
+        {
+            var fichiers = new DirectoryInfo(cache).EnumerateFiles().ToList();
+            var vieux = fichiers.Where(f => f.Extension != ".part" && !garde.Contains(f.FullName))
+                .OrderByDescending(f => f.LastWriteTimeUtc).Skip(5)
+                .Concat(fichiers.Where(f => f.Extension == ".part" && maintenantUtc - f.LastWriteTimeUtc > TimeSpan.FromMinutes(10)));
+            foreach (var fichier in vieux)
+            {
+                try
+                {
+                    fichier.Delete();
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // encore ouverte (presse-papiers) : supprimée à la prochaine photo
+                }
+            }
         }
 
         // Délai entre la prise (heure dans le nom : 20261023_163347.jpg) et l'arrivée sur la touche, au journal.

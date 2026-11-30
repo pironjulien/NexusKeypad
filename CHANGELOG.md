@@ -5,6 +5,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Claude no longer shows a finished turn (sunglasses, end note) while its background commands still run, when the
+  last line of its transcript was still being written as the turn ended: one unreadable line made the hook count no
+  background command at all.
+- The Screen capture key works again while an older capture is still open in another app: the refused clean-up of
+  that old file made every new capture answer "copy failed".
+- A phone photo whose download was cut by a restart of the plugin no longer stays in the photo cache forever
+  (several MB each time).
+- A Claude head starts the Claude app again while only a Claude Code engine (`claude.exe` of a terminal or of a
+  maintenance task) is running: the engine was taken for the open app.
+- Antigravity Marketplace plugin: without the NexusKeypad helper installed, its `PreToolUse` hook now answers an
+  explicit "allow" instead of an empty answer, which Antigravity treats as a refusal of the tool.
+
 ## [1.10.0] - 2026-11-27
 
 ### Changed

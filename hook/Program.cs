@@ -511,7 +511,19 @@ public static class Program
                     continue;
                 }
 
-                if (JsonNode.Parse(ligne) is not JsonObject o)
+                // Une ligne illisible (la dernière, encore en cours d'écriture au Stop) ne vaut que pour elle : elle
+                // faisait rendre 0 pour tout le journal, et un tour « en fond » passait pour fini, note comprise.
+                JsonObject o;
+                try
+                {
+                    if (JsonNode.Parse(ligne) is not JsonObject lu)
+                    {
+                        continue;
+                    }
+
+                    o = lu;
+                }
+                catch (JsonException)
                 {
                     continue;
                 }

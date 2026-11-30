@@ -85,6 +85,38 @@ public sealed class ConnecteursTests
         Assert.Contains(@"%LOCALAPPDATA%\NexusKeypad\hook\" + EtatsEnDirect.NomExe, File.ReadAllText(Path.Combine(paquet, "scripts", "hook.cmd")));
     }
 
+    [Theory]
+    [InlineData("PreToolUse", "{\"decision\": \"allow\"}")]
+    [InlineData("Stop", "{}")]
+    public void Hook_Marketplace_Antigravity_sans_le_programme(String evenement, String attendu)
+    {
+        // Marketplace plugin installed before (or without) the Logitech plugin: no helper to run. Antigravity refuses a
+        // tool whose PreToolUse hook returns no decision, so "{}" there blocked every tool; the other events stay "{}".
+        var vide = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "nexuskeypad-hookcmd-" + Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var commande = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardInput = true,
+            };
+            foreach (var argument in new[] { "/d", "/c", Path.Combine(Depot, "marketplace", "antigravity", "scripts", "hook.cmd"), "antigravity", evenement })
+            {
+                commande.ArgumentList.Add(argument);
+            }
+
+            commande.Environment["LOCALAPPDATA"] = vide;
+            using var processus = System.Diagnostics.Process.Start(commande)!;
+            processus.StandardInput.Close();
+            var sortie = processus.StandardOutput.ReadToEnd().Trim();
+            Assert.True(processus.WaitForExit(10000) && processus.ExitCode == 0);
+            Assert.Equal(attendu, sortie);
+        }
+        finally
+        {
+            Directory.Delete(vide, recursive: true);
+        }
+    }
+
     [Fact]
     public void Tableaux_et_plugins_tiers_du_profil_conserves()
     {

@@ -20,6 +20,20 @@ public sealed class LanceursTests
         Vrai(!resultat && appels == 0, $"{etat} : aucun lancement");
     }
 
+    [Theory]
+    [InlineData("claude", @"C:\Program Files\WindowsApps\AnthropicPBC.Claude_6.28899.6.0_x64__fnn82j28hfe8t\app\Claude.exe", true)]
+    [InlineData("claude", @"C:\Users\u\AppData\Local\Claude-Data\anthropicpbc.claude_x\claude-code\2.1.330\9424831ad51c\claude.exe", false)]
+    [InlineData("claude", @"C:\Users\u\.local\bin\claude.exe", false)]
+    [InlineData("claude", null, false)]
+    [InlineData("node", @"C:\Program Files\WindowsApps\AnthropicPBC.Claude_6.28899.6.0_x64__fnn82j28hfe8t\app\Claude.exe", false)]
+    public void Le_moteur_Claude_Code_n_est_pas_l_appli_Claude(String nom, String? executable, Boolean attendu)
+    {
+        // App closed, a Claude Code engine running (terminal, logon maintenance): the launcher answered "app connected"
+        // and the head no longer started the app. Same rule as the observer: only the Electron app counts.
+        Vrai(Lanceurs.ClaudeAttendu(nom, executable, f => f.EndsWith(@"\app\resources\app.asar", StringComparison.OrdinalIgnoreCase)) == attendu,
+            $"{nom} {executable}");
+    }
+
     [Fact]
     public void Demarrage_unique_et_preuve()
     {

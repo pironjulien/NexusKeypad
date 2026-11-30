@@ -125,11 +125,8 @@ namespace Loupedeck.TrinitePlugin
         // « claude.exe » est aussi le nom du moteur Claude Code (claude-code\<version>\claude.exe, ~\.local\bin\claude.exe),
         // lancé hors de l'appli : maintenance NexusSystem à l'ouverture de session (« claude plugin update »), terminal,
         // autre outil. Pris pour l'appli, il allumait la tête et le quota de Claude au démarrage du PC, appli pas encore
-        // lancée (06/11). L'appli de bureau est une appli Electron : son exécutable a resources\app.asar à côté de lui.
-        // Chemin illisible : pas l'appli (son processus principal tourne sous le compte de l'utilisateur, toujours lisible).
-        internal static Boolean AppliClaude(String? executable, Func<String, Boolean> existe) =>
-            !String.IsNullOrEmpty(executable) && Path.GetDirectoryName(executable) is { Length: > 0 } dossier
-                && existe(Path.Combine(dossier, "resources", "app.asar"));
+        // lancée (06/11). Une seule règle, celle des lanceurs (Lanceurs.AppliClaude).
+        internal static Boolean AppliClaude(String? executable, Func<String, Boolean> existe) => Lanceurs.AppliClaude(executable, existe);
 
         // Chemin complet de l'exécutable d'un processus, lu par Windows ; null si illisible.
         private static String? CheminExecutable(Int32 pid)

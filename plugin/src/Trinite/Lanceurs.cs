@@ -530,6 +530,17 @@ namespace Loupedeck.TrinitePlugin
             return resultat;
         }
 
+        // « claude.exe » est aussi le moteur Claude Code (terminal, maintenance) : appli fermée, il la faisait passer pour
+        // ouverte et reliée, et le pad ne la lançait plus. Même règle que l'observateur (Observateur.AppliClaude, 06/11).
+        internal static Boolean ClaudeAttendu(String nom, String? exe, Func<String, Boolean> existe) =>
+            nom.Equals("claude", StringComparison.OrdinalIgnoreCase) && AppliClaude(exe, existe);
+
+        // L'appli de bureau est une appli Electron : son exécutable a resources\app.asar à côté de lui. Chemin illisible :
+        // pas l'appli (son processus principal tourne sous le compte de l'utilisateur, toujours lisible).
+        internal static Boolean AppliClaude(String? executable, Func<String, Boolean> existe) =>
+            !String.IsNullOrEmpty(executable) && Path.GetDirectoryName(executable) is { Length: > 0 } dossier
+                && existe(Path.Combine(dossier, "resources", "app.asar"));
+
         private static Boolean ProcessusAttendu(Int32 agent, Process p)
         {
             try
@@ -537,7 +548,7 @@ namespace Loupedeck.TrinitePlugin
                 var exe = p.MainModule?.FileName;
                 return agent switch
                 {
-                    0 => p.ProcessName.Equals("claude", StringComparison.OrdinalIgnoreCase),
+                    0 => ClaudeAttendu(p.ProcessName, exe, File.Exists),
                     1 => exe is not null && Path.GetFileName(exe).Equals("ChatGPT.exe", StringComparison.OrdinalIgnoreCase)
                         && Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(exe)))?.StartsWith("OpenAI.Codex_", StringComparison.OrdinalIgnoreCase) == true,
                     2 => ExecutableAntigravity(exe),
