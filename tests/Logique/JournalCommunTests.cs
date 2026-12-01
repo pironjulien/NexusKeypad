@@ -20,7 +20,7 @@ public sealed class JournalCommunTests : IDisposable
     private static readonly String[] Agents = ["claude", "codex", "antigravity"];
     private static readonly String[] Applis = ["claude.exe", "codex.exe", "antigravity.exe"];
     private static readonly String[] Issues = ["✓", "=", "~", "✗", "refus", "différé", "arrêt"];
-    private static readonly String[] Gestes = ["connect", "capture", "photo", "dictate", "open_conversation", "open_app", "usage"];
+    private static readonly String[] Gestes = ["connect", "capture", "photo", "dictate", "open_conversation", "open_app", "usage", "head"];
     private static readonly String[] Cles = ["v", "ts", "agent", "outil", "appel", "app", "cadre", "action", "technique", "issue", "ms", "premier_plan", "erreur"];
 
     private readonly String _racine = Directory.CreateTempSubdirectory("nexus-journal").FullName;
@@ -110,5 +110,78 @@ public sealed class JournalCommunTests : IDisposable
         Moteur.Journaliser(1, "open_app", "✓", null, 5);
         Vrai(!Directory.Exists(Path.Combine(this._racine, "keypad")) || !Directory.EnumerateFiles(Path.Combine(this._racine, "keypad"), "*", SearchOption.AllDirectories).Any(),
             "journal commun : rien hors des IA, rien quand NEXUS_JOURNAL=0");
+    }
+
+    // The pad's own log (JournalDurable) in this test's folder; this collection runs alone, so no other test writes there.
+    private String JournalDuPad(Action appuis)
+    {
+        JournalDurable.Chemin = Path.Combine(this._racine, "pad", "NexusKeypad.log");
+        JournalDurable.Actif = true;
+        try
+        {
+            appuis();
+        }
+        finally
+        {
+            JournalDurable.Actif = false;
+            JournalDurable.Chemin = null;
+        }
+
+        var fichier = Path.Combine(this._racine, "pad", "NexusKeypad.log");
+        return File.Exists(fichier) ? File.ReadAllText(fichier) : "";
+    }
+
+    // A key pressed while the plugin stops was answered « ignored » with no line in the common journal, and with no line
+    // at all in the pad's log when the gesture queue was already closed.
+    [Fact]
+    public void Touche_ignoree_a_l_arret_au_journal()
+    {
+        var pad = this.JournalDuPad(() =>
+        {
+            Vrai(Moteur.Ignoree(0) == "ignoré : plugin en arrêt", "réponse inchangée au pilote");
+            Moteur.Ignoree(4); // ligne des jauges : Codex
+            Moteur.Ignoree(Moteur.Dictee); // IA visée inconnue avant le geste
+        });
+        Conforme(this.Lignes(0).Single(), 0, "head", "✗", "plugin stopping");
+        Conforme(this.Lignes(1).Single(), 1, "usage", "✗", "plugin stopping");
+        Vrai(!File.Exists(Path.Combine(this._racine, "keypad", "antigravity", DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture) + ".jsonl")),
+            "journal commun : rien pour une IA non visée");
+        foreach (var touche in new[] { 1, 5, Moteur.Dictee + 1 })
+        {
+            Vrai(pad.Contains($"| WARN  | touche {touche} ignorée : plugin en cours d'arrêt", StringComparison.Ordinal), $"journal du pad : touche {touche} ignorée");
+        }
+    }
+
+    // A key that failed with no AI targeted (dictation refused, copy failed before any AI was used) vanished: the common
+    // journal is filed by AI. It now goes to the pad's log, with its gesture and cause.
+    [Fact]
+    public void Echec_sans_IA_visee_au_journal_du_pad()
+    {
+        var pad = this.JournalDuPad(() =>
+        {
+            Moteur.Terminer(Moteur.Dictee, -1, "dictate", "~", "dictation effect not verified", 3);
+            Moteur.Terminer(Moteur.Capture, -1, "capture", "✓", "copy failed", 3);
+            Moteur.Terminer(Moteur.VolumePlus, -1, "?", "✓", null, 1); // réussie sans IA : rien à signaler
+            Moteur.Terminer(1, 1, "open_app", "✓", null, 2);
+        });
+        Vrai(pad.Contains($"touche {Moteur.Dictee + 1} (dictate) sans IA visée : inconnu : dictation effect not verified", StringComparison.Ordinal), "journal du pad : dictée sans IA");
+        Vrai(pad.Contains($"touche {Moteur.Capture + 1} (capture) sans IA visée : échec : copy failed", StringComparison.Ordinal), "journal du pad : capture sans IA");
+        Vrai(!pad.Contains($"touche {Moteur.VolumePlus + 1}", StringComparison.Ordinal), "journal du pad : rien pour une touche réussie sans IA");
+        Conforme(this.Lignes(1).Single(), 1, "open_app", "✓", null);
+    }
+
+    // The cause of a failed key was the exception's type alone: now its type and the start of its message, cleaned so
+    // that no path or screen text follows (FORMAT.md, erreur).
+    [Fact]
+    public void Cause_d_une_exception_avec_message_court_nettoye()
+    {
+        Vrai(Moteur.Cause(new InvalidOperationException("Sequence contains no elements")) == "InvalidOperationException - Sequence contains no elements", "type et message");
+        Vrai(Moteur.Cause(new UnauthorizedAccessException(@"Access to the path 'C:\Users\x\Titre secret.txt' is denied.")) == "UnauthorizedAccessException - Access to the path",
+            "coupé avant le chemin");
+        Vrai(Moteur.Cause(new TimeoutException("")) == nameof(TimeoutException), "sans message : le type seul");
+        var longue = Moteur.Cause(new InvalidOperationException(new String('a', 200)));
+        Vrai(longue.Length == 80, "80 caractères au plus");
+        Moteur.Journaliser(2, "usage", "✗", Moteur.Cause(new InvalidOperationException("Window \"" + Titre + "\" not found")), 1);
+        Conforme(this.Lignes(2).Single(), 2, "usage", "✗", "InvalidOperationException - Window");
     }
 }

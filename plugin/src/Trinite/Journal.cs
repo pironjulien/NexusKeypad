@@ -9,8 +9,9 @@ namespace Loupedeck.TrinitePlugin
     // Journal commun des outils Nexus (NexusHarness\NexusShared\journal\FORMAT.md, produit « keypad ») : une ligne par
     // touche pressée dans %USERPROFILE%\.nexus\journal\keypad\<IA visée>\<AAAA-MM>.jsonl, pour la revue des outils.
     // Seulement dans les éditions de Julien (NexusKeypad, Stream Deck) : rien dans les éditions du Marketplace.
-    // Jamais de titre de conversation, de texte ni de chemin : action = nom fixe de la touche, erreur = nom du type
-    // d'exception ou une cause fixe. Local au PC, jamais envoyé ; NEXUS_JOURNAL=0 le coupe. Jamais bloquant.
+    // Jamais de titre de conversation, de texte ni de chemin : action = nom fixe de la touche, erreur = une cause fixe, ou
+    // le type de l'exception suivi du début nettoyé de son message (Moteur.Cause). Local au PC, jamais envoyé ;
+    // NEXUS_JOURNAL=0 le coupe. Jamais bloquant. Un appui sans IA visée va au journal du pad (Moteur.Terminer).
     internal static class Journal
     {
         private static readonly String[] Agents = ["claude", "codex", "antigravity"];

@@ -27,6 +27,9 @@ public static class Program
 
     public static int Main(string[] args)
     {
+        // Échecs du hook dans ~\.nexus\trinite\logs\hook.log (JournalHook), précédés de l'agent et de l'événement.
+        Loupedeck.TrinitePlugin.JournalHook.Actif = true;
+        Loupedeck.TrinitePlugin.JournalHook.Contexte = string.Join(' ', args.Take(2).Select(Loupedeck.TrinitePlugin.JournalHook.Nettoyer));
         try
         {
             if (args is ["connecteur", ..])
@@ -72,9 +75,10 @@ public static class Program
                 var texte = lecteur.ReadToEnd();
                 charge = JsonNode.Parse(string.IsNullOrWhiteSpace(texte) ? "{}" : texte) as JsonObject ?? [];
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 charge = [];
+                Loupedeck.TrinitePlugin.JournalHook.Ecrire("WARN", "entrée du hook illisible, lue vide : " + Loupedeck.TrinitePlugin.JournalHook.Cause(ex));
             }
 
             // Antigravity : son PreToolUse exige une décision (sans « allow », l'outil est REFUSÉ). Ailleurs, « {} ».
@@ -91,17 +95,69 @@ public static class Program
                 return 0;
             }
 
-            if (Noter(agent, evenement, charge, debut) && Son.AppartientAuPlugin(agent))
+            var noter = Noter(agent, evenement, charge, debut, null, out var raison);
+            Accuser(agent, Session(charge), evenement, debut, raison);
+            if (noter && Son.AppartientAuPlugin(agent))
             {
                 Son.Demander(agent);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // un hook ne doit jamais gêner l'agent
+            // un hook ne doit jamais gêner l'agent : l'échec est seulement noté
+            Loupedeck.TrinitePlugin.JournalHook.Ecrire("ERROR", "hook interrompu : " + Loupedeck.TrinitePlugin.JournalHook.Cause(ex));
         }
 
         return 0;
+    }
+
+    // Accusé passif du dernier événement reçu par session, comme celui de Codex (Codex.Noter) :
+    // diagnostics\<agent>\<session>.json = {schema, event, at, published, reason}. Il distingue un hook absent d'un événement
+    // reçu mais ignoré, sans rien garder du prompt, des arguments ni de la réponse. Claude et Antigravity seulement.
+    public static void Accuser(string agent, string session, string evenement, double debut, string raison, string? racine = null)
+    {
+        if (agent is not ("claude" or "antigravity"))
+        {
+            return;
+        }
+
+        try
+        {
+            var dossier = Path.Combine(racine ?? Racine, "diagnostics", agent);
+            Directory.CreateDirectory(dossier);
+            var diagnostic = new JsonObject
+            {
+                ["schema"] = 1, ["event"] = Loupedeck.TrinitePlugin.JournalHook.Nettoyer(evenement), ["at"] = debut,
+                ["published"] = raison == "state_written", ["reason"] = raison,
+            };
+            var fichier = Path.Combine(dossier, session + ".json");
+            var temporaire = fichier + "." + Environment.ProcessId + ".tmp";
+            try
+            {
+                File.WriteAllText(temporaire, diagnostic.ToJsonString(), new UTF8Encoding(false));
+                File.Move(temporaire, fichier, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(temporaire))
+                {
+                    File.Delete(temporaire);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Loupedeck.TrinitePlugin.JournalHook.Ecrire("WARN", "accusé de session non écrit : " + Loupedeck.TrinitePlugin.JournalHook.Cause(ex));
+        }
+    }
+
+    // Nom du fichier d'une session : l'identifiant fourni, réduit aux lettres, chiffres, « - » et « _ » (80 au plus).
+    public static string Session(JsonObject charge)
+    {
+        var brut = Texte(charge["session_id"], charge["conversationId"], charge["cascadeId"]);
+        var session = new string((brut.Length > 0 ? brut : "defaut").Where(c => char.IsLetterOrDigit(c) || c is '-' or '_').ToArray());
+        session = session.Length > 80 ? session[..80] : session;
+        return session.Length == 0 ? "defaut" : session;
     }
 
     // Vrai au sens de Python : ni absent, ni vide, ni zéro, ni faux.
@@ -606,17 +662,18 @@ public static class Program
 
     // Écrit l'état sous son verrou ; ignore un événement parti avant celui déjà noté. Renvoie true uniquement
     // lorsqu'un nouveau Stop terminal Claude/AGY justifie sa note. La lecture/écriture seule ne joue aucun son.
-    public static bool Noter(string agent, string evenement, JsonObject charge, double debut, string? racine = null)
+    public static bool Noter(string agent, string evenement, JsonObject charge, double debut, string? racine = null) =>
+        Noter(agent, evenement, charge, debut, racine, out _);
+
+    // raison : state_written (état écrit), lock_busy (verrou de session pris 20 s), older_event (un événement parti après
+    // lui a déjà écrit) ou unchanged (rien à changer), pour l'accusé de session.
+    public static bool Noter(string agent, string evenement, JsonObject charge, double debut, string? racine, out string raison)
     {
+        raison = "unchanged";
         var dossier = Path.Combine(racine ?? Racine, agent);
         Directory.CreateDirectory(dossier);
         var brut = Texte(charge["session_id"], charge["conversationId"], charge["cascadeId"]);
-        var session = new string((brut.Length > 0 ? brut : "defaut").Where(c => char.IsLetterOrDigit(c) || c is '-' or '_').ToArray());
-        session = session.Length > 80 ? session[..80] : session;
-        if (session.Length == 0)
-        {
-            session = "defaut";
-        }
+        var session = Session(charge);
 
         var fichier = Path.Combine(dossier, session + ".json");
         var verrou = Path.Combine(dossier, session + ".lock");
@@ -647,6 +704,8 @@ public static class Program
 
         if (!pris)
         {
+            raison = "lock_busy";
+            Loupedeck.TrinitePlugin.JournalHook.Ecrire("WARN", "verrou de session pris depuis 20 s : événement perdu");
             return false;
         }
 
@@ -704,6 +763,7 @@ public static class Program
             {
                 if (!listeChangee || precedent["state"] is null)
                 {
+                    raison = "older_event";
                     return false; // un événement parti après celui-ci a déjà écrit
                 }
 
@@ -769,6 +829,7 @@ public static class Program
             var temporaire = Path.Combine(dossier, $"{session}.{Environment.ProcessId}.tmp");
             File.WriteAllText(temporaire, contenu.ToJsonString(), new UTF8Encoding(false));
             File.Move(temporaire, fichier, overwrite: true);
+            raison = "state_written";
             // Le son suit la même activation et le même verrou que l'état, une seule fois par fin de tour.
             // Un PreInvocation/outil du tour suivant réarme naturellement le son. Ne jamais annoncer une annulation
             // ou un arrêt laissant des sous-agents travailler ; une question terminale garde sa note d'attention.

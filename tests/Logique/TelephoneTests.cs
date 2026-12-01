@@ -61,7 +61,7 @@ public sealed class TelephoneTests
         {
             var maintenant = DateTime.UtcNow;
             var (vieux, recent) = (maintenant.AddDays(-8), maintenant.AddDays(-6));
-            foreach (var nom in new[] { "claude", "codex", "antigravity", Path.Combine("diagnostics", "codex"), "photos" })
+            foreach (var nom in new[] { "claude", "codex", "antigravity", Path.Combine("diagnostics", "claude"), Path.Combine("diagnostics", "codex"), Path.Combine("diagnostics", "antigravity"), "logs", "photos" })
             {
                 Directory.CreateDirectory(Path.Combine(racine, nom));
             }
@@ -71,11 +71,13 @@ public sealed class TelephoneTests
                 Poser(racine, @"claude\a.json", vieux), Poser(racine, @"claude\a.123.tmp", vieux), Poser(racine, @"antigravity\b.json", vieux),
                 Poser(racine, @"codex\c.json", vieux), Poser(racine, @"codex\c.lock", vieux), Poser(racine, @"codex\orphelin.lock", vieux),
                 Poser(racine, @"diagnostics\codex\c.json", vieux),
+                Poser(racine, @"diagnostics\claude\a.json", vieux), Poser(racine, @"diagnostics\antigravity\b.json", vieux),
             };
             var restes = new[]
             {
                 Poser(racine, @"claude\d.json", recent), Poser(racine, @"codex\e.json", recent), Poser(racine, @"codex\e.lock", vieux),
                 Poser(racine, @"photos\vieille.jpg", vieux), Poser(racine, "quota-claude.json", vieux), Poser(racine, @"claude\note.txt", vieux),
+                Poser(racine, @"logs\hook.log", vieux), // the hook's failure log rotates by size, never purged by age
             };
             Assert.Equal(partis.Length, Observateur.PurgerEtats(racine, maintenant));
             Assert.DoesNotContain(partis, File.Exists);

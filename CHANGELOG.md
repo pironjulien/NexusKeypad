@@ -5,6 +5,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.10.4] - 2026-12-01
+
+### Added
+- The AI hooks log their failures to `%USERPROFILE%\.nexus\trinite\logs\hook.log` (rotated at 512 KB): agent and
+  event, exception type and a cleaned message start, never conversation text. They swallowed every failure silently
+  before. Writing it never waits, so the AI app is never slowed. It stays outside `%LOCALAPPDATA%`, where Claude's
+  MSIX container would hide it in a private copy.
+- Claude and Antigravity get the per-session receipt Codex had (`.nexus\trinite\diagnostics\<app>\<session>.json`):
+  the last event the hook received and whether it changed the keypad's state, telling a hook that is not called from
+  an event it ignored.
+- `nexuskeypad-hook.exe connecteur <app> status` lists where this app's logs, states and receipts live; the
+  connector's skill documents them.
+
+### Fixed
+- The keypad's log now writes the running version at each load.
+- A key pressed while the plugin stops is logged (and written to the common journal when its AI is known); a key that
+  fails with no AI targeted is logged instead of vanishing. A failed key's cause gives the exception's message start,
+  cleaned of paths and screen text, after its type.
+
 ## [1.10.3] - 2026-12-01
 
 ### Fixed
@@ -1159,7 +1178,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.3...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.4...HEAD
+[1.10.4]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.3...v1.10.4
 [1.10.3]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.2...v1.10.3
 [1.10.2]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.1...v1.10.2
 [1.10.1]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.0...v1.10.1

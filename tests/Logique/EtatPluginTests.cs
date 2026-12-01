@@ -29,4 +29,18 @@ public sealed class EtatPluginTests
             Directory.Delete(dossier, true);
         }
     }
+
+    // The pad's log said « moteur démarré » with no version: a failure could not be tied to the build that ran it.
+    [Fact]
+    public void Le_demarrage_ecrit_la_version()
+    {
+        var version = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(Depot, "plugin", "src", "TrinitePadPlugin.csproj")),
+            "<Version>([^<]+)</Version>").Groups[1].Value;
+        var paquet = EtatPlugin.LigneDemarrage("1.3.1");
+        Vrai(paquet.StartsWith("moteur démarré : ", StringComparison.Ordinal) && paquet.Contains(" 1.3.1 (assemblage " + version + ")", StringComparison.Ordinal),
+            $"démarrage : version du paquet et de l'assemblage ({paquet})");
+        var sansPaquet = EtatPlugin.LigneDemarrage("");
+        Vrai(sansPaquet.Contains($" {version} (assemblage {version})", StringComparison.Ordinal) && sansPaquet.Contains(".NET ", StringComparison.Ordinal),
+            $"démarrage : sans paquet, la version de l'assemblage ({sansPaquet})");
+    }
 }

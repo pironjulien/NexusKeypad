@@ -126,7 +126,10 @@ public static class Codex
             try { File.WriteAllText(temporaire, diagnostic.ToJsonString(), new UTF8Encoding(false)); File.Move(temporaire, fichier, overwrite: true); }
             finally { if (File.Exists(temporaire)) { File.Delete(temporaire); } }
         }
-        catch (Exception) { } // le diagnostic ne change jamais le résultat de l'observation
+        catch (Exception ex) // le diagnostic ne change jamais le résultat de l'observation
+        {
+            Loupedeck.TrinitePlugin.JournalHook.Ecrire("WARN", "accusé de session non écrit : " + Loupedeck.TrinitePlugin.JournalHook.Cause(ex));
+        }
         return publie;
     }
 
@@ -144,7 +147,11 @@ public static class Codex
             Directory.CreateDirectory(dossier);
             var fichier = Path.Combine(dossier, session + ".json");
             using var verrou = Prendre(Path.Combine(dossier, session + ".lock"));
-            if (verrou is null) { return false; }
+            if (verrou is null)
+            {
+                Loupedeck.TrinitePlugin.JournalHook.Ecrire("WARN", "verrou de session Codex pris depuis 0,6 s : événement perdu");
+                return false;
+            }
             JsonObject etat;
             try { etat = JsonNode.Parse(File.ReadAllText(fichier, Encoding.UTF8)) as JsonObject ?? []; }
             catch (Exception) { etat = []; }
@@ -259,6 +266,10 @@ public static class Codex
             finally { if (File.Exists(temporaire)) { File.Delete(temporaire); } }
             return true;
         }
-        catch (Exception) { return false; } // un hook d'observation ne commande jamais Codex
+        catch (Exception ex) // un hook d'observation ne commande jamais Codex : l'échec est seulement noté
+        {
+            Loupedeck.TrinitePlugin.JournalHook.Ecrire("ERROR", "état Codex non écrit : " + Loupedeck.TrinitePlugin.JournalHook.Cause(ex));
+            return false;
+        }
     }
 }

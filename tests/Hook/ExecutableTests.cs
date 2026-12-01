@@ -394,4 +394,93 @@ public sealed class ExecutableTests : IDisposable
         this.Codex("PreToolUse", JsonSerializer.Serialize(new { session_id = "s1", turn_id = "t1", transcript_path = transcript, tool_use_id = "a", tool_name = "Bash" }));
         Assert.Equal(avant, File.ReadAllBytes(fichier));
     }
+
+    private const String Secret = "Texte de conversation 9c41";
+
+    private String JournalHook => Path.Combine(this._d, ".nexus", "trinite", "logs", "hook.log");
+
+    // The hook swallowed every failure in a silent catch (and its PluginLog wrote nothing): a broken state folder left
+    // the pad wrong with no trace. Failures now go to ~\.nexus\trinite\logs\hook.log (outside AppData, which Claude's
+    // MSIX container redirects), with the agent and event, the exception's type and a cleaned message start, never the
+    // conversation; the AI still gets its answer at once.
+    [Fact]
+    public void Echec_du_hook_ecrit_au_journal_sans_gener_l_IA()
+    {
+        Directory.CreateDirectory(Path.Combine(this._d, ".nexus", "trinite"));
+        File.WriteAllText(this.Trinite("claude"), "un fichier à la place du dossier des états");
+        var sortie = this.Etat("claude", "Stop", JsonSerializer.Serialize(new { session_id = "s1", last_assistant_message = Secret, prompt = Secret }));
+        Assert.Equal("{}", sortie.Stdout.Trim());
+        var journal = File.ReadAllText(this.JournalHook);
+        Assert.Matches(@"\| ERROR \| claude Stop \| hook interrompu : IOException 0x[0-9A-F]{8}", journal);
+        Assert.DoesNotContain(Secret, journal, StringComparison.Ordinal);
+        Assert.DoesNotContain(this._d, journal, StringComparison.OrdinalIgnoreCase); // no path
+
+        File.Delete(this.Trinite("claude"));
+        this.Etat("claude", "Stop", "Zpas du json");
+        journal = File.ReadAllText(this.JournalHook);
+        Assert.Matches(@"\| WARN  \| claude Stop \| entrée du hook illisible, lue vide : Json\w*Exception 0x[0-9A-F]{8} - ExpectedStartOfValueNotFound\r?\n", journal);
+        Assert.DoesNotContain("Z", journal.Split('\n')[^2], StringComparison.Ordinal); // not even one character of the input
+
+        // Codex: a state that cannot be written is logged too, and its session receipt still says it was not published.
+        var transcript = this.TranscriptCodex();
+        File.WriteAllText(this.Trinite("codex"), "un fichier à la place du dossier des états");
+        this.Codex("UserPromptSubmit", JsonSerializer.Serialize(new { session_id = "s1", turn_id = "t1", transcript_path = transcript, prompt = Secret }));
+        journal = File.ReadAllText(this.JournalHook);
+        Assert.Contains("| ERROR | codex UserPromptSubmit | état Codex non écrit : IOException", journal, StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, journal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Journal_du_hook_borne_par_rotation()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(this.JournalHook)!);
+        File.WriteAllText(this.JournalHook, new String('x', 512 * 1024));
+        this.Etat("antigravity", "Stop", "pas du json");
+        Assert.Equal(512 * 1024, new FileInfo(Path.ChangeExtension(this.JournalHook, ".1.log")).Length);
+        Assert.Contains("antigravity Stop | entrée du hook illisible", File.ReadAllText(this.JournalHook), StringComparison.Ordinal);
+        Assert.True(new FileInfo(this.JournalHook).Length < 1024);
+    }
+
+    // Only Codex had a per-session receipt telling a missing hook from an event received but ignored: Claude and
+    // Antigravity get the same one, ~\.nexus\trinite\diagnostics\<agent>\<session>.json, without any conversation text.
+    [Fact]
+    public void Accuse_de_session_pour_Claude_et_Antigravity()
+    {
+        foreach (var agent in new[] { "claude", "antigravity" })
+        {
+            var accuse = Path.Combine(this._d, ".nexus", "trinite", "diagnostics", agent, "s1.json");
+            this.Etat(agent, "PreToolUse", JsonSerializer.Serialize(new { session_id = "s1", conversationId = "s1", tool_name = "Bash", tool_input = new { command = Secret } }));
+            var lu = Json(File.ReadAllText(accuse));
+            Assert.Equal(1, lu["schema"]!.GetValue<Int32>());
+            Assert.Equal("PreToolUse", lu["event"]!.GetValue<String>());
+            Assert.True(lu["published"]!.GetValue<Boolean>(), agent);
+            Assert.Equal("state_written", lu["reason"]!.GetValue<String>());
+            Assert.DoesNotContain(Secret, File.ReadAllText(accuse), StringComparison.Ordinal);
+
+            // An event older than the state already written: received, but ignored.
+            var etat = Path.Combine(this.Trinite(agent), "s1.json");
+            File.WriteAllText(etat, JsonSerializer.Serialize(new { state = "done", at = 9e12, @event = "Stop" }));
+            this.Etat(agent, "PreToolUse", JsonSerializer.Serialize(new { session_id = "s1", conversationId = "s1", tool_name = "Bash" }));
+            lu = Json(File.ReadAllText(accuse));
+            Assert.False(lu["published"]!.GetValue<Boolean>(), agent);
+            Assert.Equal("older_event", lu["reason"]!.GetValue<String>());
+            Assert.Equal(["s1.json"], Directory.GetFiles(Path.GetDirectoryName(accuse)!).Select(Path.GetFileName)); // no temporary left
+        }
+    }
+
+    // « connecteur <app> status » names where to read this AI's failures.
+    [Fact]
+    public void Statut_du_connecteur_donne_les_journaux()
+    {
+        var sortie = Lancer(["connecteur", "claude", "status"], "", new Dictionary<String, String?>
+        {
+            ["USERPROFILE"] = this._d, ["LOCALAPPDATA"] = Path.Combine(this._d, "local"), ["CLAUDE_CONFIG_DIR"] = null,
+        });
+        var journaux = Json(sortie.Stdout)["logs"]!;
+        Assert.Equal(Path.Combine(this._d, "local", "NexusKeypad", "logs"), journaux["pad"]!.GetValue<String>());
+        Assert.Equal(this.JournalHook, journaux["hook"]!.GetValue<String>());
+        Assert.Equal(this.Trinite("claude"), journaux["states"]!.GetValue<String>());
+        Assert.Equal(Path.Combine(this._d, ".nexus", "trinite", "diagnostics", "claude"), journaux["sessionDiagnostics"]!.GetValue<String>());
+        Assert.Equal(Path.Combine(this._d, ".nexus", "journal", "keypad", "claude"), journaux["keys"]!.GetValue<String>());
+    }
 }

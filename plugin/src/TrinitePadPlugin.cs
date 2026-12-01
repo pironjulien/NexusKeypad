@@ -63,9 +63,9 @@ namespace Loupedeck.TrinitePlugin
 
         public override void Load()
         {
-            PluginLog.Info("moteur démarré");
-            this.Moteur.Demarrer();
             var dossier = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(this.AssemblyFilePath)); // Plugins/<nom>
+            PluginLog.Info(EtatPlugin.LigneDemarrage(EtatPlugin.Version(dossier)));
+            this.Moteur.Demarrer();
 #if NEXUS
             EtatPlugin.Ecrire(EtatPlugin.Version(dossier), "installed by get.ps1");
 #elif MARKETPLACE || POSTE || COMPLETE

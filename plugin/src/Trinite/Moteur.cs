@@ -443,7 +443,7 @@ namespace Loupedeck.TrinitePlugin
             var issue = new TaskCompletionSource<String>(TaskCreationOptions.RunContinuationsAsynchronously);
             if (this._arret || this._gestes.IsAddingCompleted)
             {
-                return Task.FromResult("ignoré : plugin en arrêt");
+                return Task.FromResult(Ignoree(touche));
             }
 
             if (!this._gestes.TryAdd((scene.Temps, touche, () =>
@@ -569,7 +569,7 @@ namespace Loupedeck.TrinitePlugin
                 }
                 catch (Exception e)
                 {
-                    (reussi, cause) = ("✗", e.GetType().Name);
+                    (reussi, cause) = ("✗", Cause(e));
                     PluginLog.Error(e, $"touche {touche + 1}");
                     if (touche < Capture)
                     {
@@ -578,19 +578,59 @@ namespace Loupedeck.TrinitePlugin
                 }
                 finally
                 {
-#if NEXUS || STREAMDECK
-                    Journaliser(cible, geste, reussi, cause, chrono.Elapsed.TotalMilliseconds);
+#if !POSTE
+                    Terminer(touche, cible, geste, reussi, cause, chrono.Elapsed.TotalMilliseconds);
 #endif
                     issue.TrySetResult(ResultatGeste(reussi, cause));
                 }
             }, issue)))
             {
-                PluginLog.Warning($"touche {touche + 1} ignorée : plugin en cours d'arrêt");
-                return Task.FromResult("ignoré : plugin en arrêt");
+                return Task.FromResult(Ignoree(touche));
             }
 
             return issue.Task;
         }
+
+        // Appui refusé pendant l'arrêt du plugin : au journal du pad, et au journal commun quand l'IA visée se déduit de la
+        // seule touche (ligne des têtes, ligne des jauges) ; les autres attendent le geste pour connaître la leur.
+        internal static String Ignoree(Int32 touche)
+        {
+            PluginLog.Warning($"touche {touche + 1} ignorée : plugin en cours d'arrêt");
+#if NEXUS || STREAMDECK
+            if (touche < Capture)
+            {
+                Journaliser(touche % 3, touche < 3 ? "head" : "usage", "✗", "plugin stopping", 0);
+            }
+#endif
+            return "ignoré : plugin en arrêt";
+        }
+
+        // Cause d'une exception pour le journal commun et la réponse du pilote : son type, puis le début de son message,
+        // coupé au premier guillemet, deux-points, parenthèse, crochet, barre ou retour à la ligne (la suite peut être un
+        // chemin ou un texte de l'écran), 80 caractères au plus (FORMAT.md, champ erreur).
+        internal static String Cause(Exception e)
+        {
+            var message = e.Message;
+            var fin = message.IndexOfAny(['"', '\'', ':', '(', '[', '{', '\\', '/', '\r', '\n']);
+            message = (fin < 0 ? message : message[..fin]).Trim();
+            var cause = message.Length > 0 ? e.GetType().Name + " - " + message : e.GetType().Name;
+            return cause.Length > 80 ? cause[..80].TrimEnd() : cause;
+        }
+
+#if !POSTE
+        // Fin d'un appui : un abandon sans IA visée (dictée refusée, copie ratée avant toute IA) n'a pas de place au journal
+        // commun, rangé par IA : il va au journal du pad (une exception y est déjà, par PluginLog.Error).
+        internal static void Terminer(Int32 touche, Int32 cible, String geste, String reussi, String? cause, Double ms)
+        {
+            if (cible < 0 && cause is not null && reussi != "✗")
+            {
+                PluginLog.Warning($"touche {touche + 1} ({geste}) sans IA visée : {ResultatGeste(reussi, cause)}");
+            }
+#if NEXUS || STREAMDECK
+            Journaliser(cible, geste, reussi, cause, ms);
+#endif
+        }
+#endif
 
 #if NEXUS || STREAMDECK
         // Ligne du journal commun pour un geste fini (Journal.cs), appelée par chaque appui ; testée telle quelle (les

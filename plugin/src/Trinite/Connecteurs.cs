@@ -38,7 +38,7 @@ namespace Loupedeck.TrinitePlugin
     {
         public const String Nom = "nexus-keypad";
         // The product's version: the connector folder is also NexusSystem's catalog plugin, pinned at the release tag.
-        public const String Version = "1.10.3";
+        public const String Version = "1.10.4";
         private const String ProgrammeHook = "__NEXUS_KEYPAD_HOOK__";
         private static readonly String[] Agents = ["claude", "codex", "antigravity"];
         private static readonly Object Verrou = new();
@@ -58,6 +58,21 @@ namespace Loupedeck.TrinitePlugin
             ? d : Path.Combine(Maison, ".claude");
         private static String Recu(Int32 agent) => Path.Combine(Racine, "etats", Agents[agent] + ".json");
         private static String RecuCommun => Path.Combine(Racine, "etats", "runtime.json");
+
+        // Échecs du hook (hook\PluginLog.cs, JournalHook), hors d'AppData : le conteneur MSIX de Claude, qui lance ses
+        // hooks, redirige en silence leurs écritures sous %LOCALAPPDATA% vers une copie privée que personne d'autre ne voit.
+        public static String FichierJournalHook => Path.Combine(Maison, ".nexus", "trinite", "logs", "hook.log");
+
+        // Où lire un raté de cette IA, rendu par « connecteur <app> status » : journal du pad (Logi), échecs du hook, états
+        // et accusés de session écrits par les hooks, journal commun des touches (édition NexusKeypad seulement).
+        private static JsonObject Journaux(Int32 agent) => new()
+        {
+            ["pad"] = Path.Combine(Local, "NexusKeypad", "logs"),
+            ["hook"] = FichierJournalHook,
+            ["states"] = Path.Combine(Maison, ".nexus", "trinite", Agents[agent]),
+            ["sessionDiagnostics"] = Path.Combine(Maison, ".nexus", "trinite", "diagnostics", Agents[agent]),
+            ["keys"] = Path.Combine(Maison, ".nexus", "journal", "keypad", Agents[agent]),
+        };
 
         public static void Initialiser(String exePaquet) => _exePaquet = Path.GetFullPath(exePaquet);
 
@@ -1081,7 +1096,8 @@ namespace Loupedeck.TrinitePlugin
             var resultat = args[2] switch { "status" => LireConfiguration(agent), "enable" => Activer(agent), "disable" => Desactiver(agent), _ => null };
             if (resultat is null) { return 2; }
             Console.WriteLine(new JsonObject { ["agent"] = Agents[agent], ["state"] = resultat.Etat.ToString(), ["detail"] = resultat.Detail,
-                ["preparedAt"] = resultat.PrepareLe?.ToString("O", CultureInfo.InvariantCulture), ["pendingReason"] = resultat.CodeAttente }.ToJsonString());
+                ["preparedAt"] = resultat.PrepareLe?.ToString("O", CultureInfo.InvariantCulture), ["pendingReason"] = resultat.CodeAttente,
+                ["logs"] = args[2] == "status" ? Journaux(agent) : null }.ToJsonString());
             return resultat.Etat is EtatConnexion.Erreur or EtatConnexion.Reparer ? 1 : 0;
         }
 

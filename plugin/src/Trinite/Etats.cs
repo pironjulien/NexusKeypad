@@ -464,7 +464,7 @@ namespace Loupedeck.TrinitePlugin
         {
             var age = TimeSpan.FromDays(7);
             var retires = 0;
-            foreach (var nom in new[] { "claude", "codex", "antigravity", Path.Combine("diagnostics", "codex") })
+            foreach (var nom in new[] { "claude", "codex", "antigravity", Path.Combine("diagnostics", "claude"), Path.Combine("diagnostics", "codex"), Path.Combine("diagnostics", "antigravity") })
             {
                 var dossier = new DirectoryInfo(Path.Combine(racine, nom));
                 if (!dossier.Exists)

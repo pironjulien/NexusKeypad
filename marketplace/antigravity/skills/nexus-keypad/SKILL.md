@@ -31,6 +31,21 @@ shipped in the keypad plugin's `bin` folder (`%LOCALAPPDATA%\Logi\LogiPluginServ
 `get.ps1 -LogiService start`, which creates it through WMI. Never start `LogiPluginService.exe` or its tool directly
 from this app: the service would belong to the app's process job and die with the app, leaving the keypad dark again.
 
+Where to look for a failure (`status` lists this app's paths under `logs`); all local, never sent anywhere, and none
+holds conversation text:
+- Keypad log, `%LOCALAPPDATA%\NexusKeypad\logs\<edition>.log` (`pad`): each load starts with `moteur démarré :` and
+  the running version; key failures, keys ignored while the plugin stops, and keys that failed with no AI targeted.
+- Hook failures, `%USERPROFILE%\.nexus\trinite\logs\hook.log` (`hook`, rotated to `hook.1.log` at 512 KB): one line
+  per failure, with the agent and event, the exception type and a cleaned message start. Empty or absent means no
+  failure, not that the hooks run.
+- Live states, `%USERPROFILE%\.nexus\trinite\<app>\<session>.json` (`states`): what the keypad shows per session.
+- Session receipts, `%USERPROFILE%\.nexus\trinite\diagnostics\<app>\<session>.json` (`sessionDiagnostics`): the last
+  event the hook received for that session, whether it changed the state (`published`) and why not (`reason`). No
+  receipt for a working session means this app is not calling the hook. States and receipts older than 7 days are
+  removed when the keypad loads.
+- Key presses (NexusKeypad edition only), `%USERPROFILE%\.nexus\journal\keypad\<app>\<YYYY-MM>.jsonl` (`keys`): one
+  line per key aimed at this app, with its outcome and short cause.
+
 Per app:
 - Claude: a pre-existing complete `nexus-keypad@nexus` (private) or `nexus-keypad@nexus-plugins` (NexusSystem
   catalog) plugin is preserved and used as the connector instead of adding another one.

@@ -32,6 +32,16 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
+        // Première ligne de chaque chargement au journal du pad : édition, version du paquet (sinon de l'assemblage),
+        // .NET et Windows, pour rattacher un raté à la version qui tournait.
+        public static String LigneDemarrage(String versionPaquet)
+        {
+            var assemblage = typeof(EtatPlugin).Assembly.GetName();
+            var version = assemblage.Version?.ToString(3) ?? "?";
+            return $"moteur démarré : {assemblage.Name} {(versionPaquet.Length > 0 ? versionPaquet : version)} (assemblage {version}), "
+                + $".NET {Environment.Version}, Windows {Environment.OSVersion.Version}";
+        }
+
         public static void Ecrire(String version, String message, String? fichier = null)
         {
             try

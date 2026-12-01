@@ -53,7 +53,10 @@ internal static class Son
         using var octets = new MemoryStream();
         source.CopyTo(octets);
         // SND_MEMORY | SND_NODEFAULT, synchrone dans ce processus détaché. Aucun bip en cas d'échec.
-        _ = PlaySound(octets.ToArray(), IntPtr.Zero, 0x0004 | 0x0002);
+        if (!PlaySound(octets.ToArray(), IntPtr.Zero, 0x0004 | 0x0002))
+        {
+            Loupedeck.TrinitePlugin.JournalHook.Ecrire("WARN", "note de fin de tour non jouée");
+        }
     }
 
     [DllImport("winmm.dll", EntryPoint = "PlaySoundW")]
