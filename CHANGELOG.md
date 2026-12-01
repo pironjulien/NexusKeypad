@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.10.3] - 2026-12-01
+
+### Fixed
+- The keypad no longer goes dark after an update. Its NexusKeypad profile did not name the plugin among the profile's
+  plugins; when Logi's plugin service reloaded the plugin without finding a profile that named it, it created an empty
+  "Default Profile" and made it active (11/11 and 01/12). The keys step now names the plugin, as Logi does for its own
+  profiles, and an update repairs a profile placed by an earlier version without asking.
+
 ### Removed
 - CI: the zizmor workflow audit. CodeQL (language `actions`) and OpenSSF Scorecard already audit the workflows.
 
@@ -1151,7 +1159,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.2...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.3...HEAD
+[1.10.3]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.2...v1.10.3
 [1.10.2]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.1...v1.10.2
 [1.10.1]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/pironjulien/NexusKeypad/compare/v1.9.19...v1.10.0

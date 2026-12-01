@@ -39,7 +39,28 @@ public static class Touches
                 }
             }
 
+            if (profil["additionalNativePluginNames"] is JsonArray declares)
+            {
+                foreach (var nom in declares.Where(n => n?.GetValue<string>() == plugin).ToList())
+                {
+                    declares.Remove(nom);
+                }
+            }
+
             return retirees;
+        }
+
+        // Le profil déclare le plugin de ses touches, comme Logi le fait pour les profils qu'il crée : sinon, quand le
+        // service recharge le plugin sans trouver de profil qui le déclare, il crée un « Default Profile » vide pour lui
+        // et le rend actif (pad noir, 11/11 et 01/12).
+        if (profil["additionalNativePluginNames"] is not JsonArray plugins)
+        {
+            profil["additionalNativePluginNames"] = plugins = new JsonArray();
+        }
+
+        if (!plugins.Any(n => n?.GetValue<string>() == plugin))
+        {
+            plugins.Add((JsonNode)plugin);
         }
 
         if (pages.Count == 1)

@@ -115,6 +115,17 @@ function Get-KeypadProfiles {
     }
 }
 
+function Get-KeysState($Profiles) {
+    # 'declared': keys on the active NexusKeypad profile, which names the plugin among its plugins; 'undeclared': keys
+    # placed by a version that did not name it (Logi then makes an empty "Default Profile" active when it reloads the
+    # plugin: dark keypad); $null: not placed.
+    if (-not ($Profiles -and $Profiles.Nexus -and $Profiles.Active -ceq $Profiles.Nexus)) { return $null }
+    $file = Join-Path $Profiles.App "Profiles\$($Profiles.Nexus)\ProfileInfo.json"
+    if (-not (Select-String -LiteralPath $file -SimpleMatch "`$$($Plugin)___" -Quiet)) { return $null }
+    $data = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
+    if (@($data.additionalNativePluginNames) -ccontains $Plugin) { return 'declared' } else { return 'undeclared' }
+}
+
 function Set-ActiveProfile($Profiles, [string]$Name) {
     $text = [IO.File]::ReadAllText($Profiles.Info)
     $text = ([regex]'("defaultProfileName"\s*:\s*")[^"]*(")').Replace($text, "`${1}$Name`${2}", 1)
@@ -398,10 +409,9 @@ function Install-NexusKeypad {
     $place = $Keys
     if ($Pack) { $place = 'no' }
     # Keys already on the active NexusKeypad profile (an update): nothing to ask nor to explain.
-    $profiles = Get-KeypadProfiles
-    $placed = $profiles -and $profiles.Nexus -and $profiles.Active -ceq $profiles.Nexus -and
-        (Select-String -LiteralPath (Join-Path $profiles.App "Profiles\$($profiles.Nexus)\ProfileInfo.json") -SimpleMatch "`$$($Plugin)___" -Quiet)
-    if ($placed -and $place -ne 'yes') { $place = 'already placed' }
+    # Keys placed by an earlier version that did not name the plugin in the profile: placed again, without a question.
+    $placed = Get-KeysState (Get-KeypadProfiles)
+    if ($placed -and $place -ne 'yes') { $place = if ($placed -eq 'declared') { 'already placed' } else { 'yes' } }
     if ($place -eq 'ask') {
         Say ''
         $answer = Read-Host 'Place the 18 keys on the keypad now? The plugin service restarts briefly; they go on their own NexusKeypad profile and your current profile is left as it is (y/N)'
@@ -454,11 +464,7 @@ if ($LogiService) {
     return
 }
 if ($KeysOnly) {
-    $profiles = Get-KeypadProfiles
-    if ($profiles -and $profiles.Nexus -and $profiles.Active -ceq $profiles.Nexus -and
-        (Select-String -LiteralPath (Join-Path $profiles.App "Profiles\$($profiles.Nexus)\ProfileInfo.json") -SimpleMatch "`$$($Plugin)___" -Quiet)) {
-        Say 'Keys: already placed.'; exit 0
-    }
+    if ((Get-KeysState (Get-KeypadProfiles)) -eq 'declared') { Say 'Keys: already placed.'; exit 0 }
     $result = Set-Keys (Join-Path $Target 'bin\nexuskeypad-hook.exe')
     Say "Keys: $result"
     exit $(if ($result -in 'placed', 'guided') { 0 } else { 1 })

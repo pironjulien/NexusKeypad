@@ -71,6 +71,19 @@ try {
     Remove-Item Env:NEXUS_PACK
     if ($sortie[-1] -notmatch 'Keys=already placed' -or ($sortie -match 'drag Key 1')) { throw "mise à jour : $($sortie -join "`n")" }
     if ((Actions $fichierNexus).Count -ne 18) { throw 'mise à jour : touches modifiées' }
+    # Le profil déclare le plugin de ses touches : sans cela, Logi qui recharge le plugin crée un « Default Profile »
+    # vide et le rend actif (pad noir, 11/11 et 01/12). Un profil posé par une version d'avant est réparé sans question.
+    function Declare([string]$Fichier) { @((Get-Content $Fichier -Raw | ConvertFrom-Json).additionalNativePluginNames) -ccontains 'NexusKeypad' }
+    if (-not (Declare $fichierNexus)) { throw 'profil NexusKeypad : plugin non déclaré' }
+    $ancien = Get-Content $fichierNexus -Raw | ConvertFrom-Json
+    $ancien.additionalNativePluginNames = @('AiAssistant')
+    Set-Content $fichierNexus ($ancien | ConvertTo-Json -Depth 30) -Encoding UTF8
+    $env:NEXUS_PACK = '1'
+    $sortie = Lancer @()
+    Remove-Item Env:NEXUS_PACK
+    if ($sortie[-1] -notmatch 'Keys=placed' -or ($sortie -match 'drag Key 1')) { throw "réparation : $($sortie -join "`n")" }
+    if (-not (Declare $fichierNexus) -or (Actions $fichierNexus).Count -ne 18 -or (Nexus).Count -ne 1 -or (Actif) -cne $nexus[0].Name) { throw 'réparation : plugin non déclaré ou profil changé' }
+    if (@((Get-Content $fichierNexus -Raw | ConvertFrom-Json).additionalNativePluginNames) -cnotcontains 'AiAssistant') { throw 'réparation : autres plugins du profil perdus' }
 
     $null = Lancer @('-Remove')
     if (Test-Path (Join-Path $logi 'Plugins\NexusKeypad')) { throw 'plugin encore là après le retrait' }
