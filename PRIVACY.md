@@ -92,7 +92,8 @@ do with text, images or audio is governed by their own privacy policies.
 
 The local files remain under your control. For the complete NexusKeypad edition, run the downloaded official
 installer as `pwsh -File .\get.ps1 -Remove`. It disconnects the integrations it installed, removes the Logi plugin
-and its assigned keys, and preserves the keypad profile backup. Connector/plugin caches and local usage or image
+and its NexusKeypad key profile, and makes your own keypad profile active again. Hook state files older than 7 days
+are removed by the plugin each time it loads. Connector/plugin caches and local usage or image
 files may remain: after disconnection, delete `%LOCALAPPDATA%\NexusKeypad` and `~/.nexus/trinite` if no longer needed,
 and remove the disabled NexusKeypad plugin from each host if you want to clear its host-managed cache too.
 For a Marketplace edition, disconnect each AI with that edition's per-AI NexusKeypad actions before uninstalling

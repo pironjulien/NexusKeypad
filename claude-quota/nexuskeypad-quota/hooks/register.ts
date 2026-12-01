@@ -34,12 +34,22 @@ async function ecrire($: EngineInterface, fenetres: Fenetre[] | undefined): Prom
 
 // Exportés pour le plugin privé nexus-keypad : l'appli refuse tout le module quand on('session.start') y est inscrit
 // deux fois sans filtre ; son unique démarrage appelle donc quotaAuDemarrage au lieu d'inscrire ce register.
+// Ne lève jamais : un usage illisible ou une écriture refusée ne doit pas casser le démarrage ni la mesure de la session
+// (le .catch() posé sur ecrire() seul laissait un $.session.usage() en échec rejeter tout le gestionnaire session.start).
 export async function quotaAuDemarrage($: EngineInterface): Promise<void> {
-  await ecrire($, (await $.session.usage()).rateLimits).catch(() => undefined)
+  try {
+    await ecrire($, (await $.session.usage()).rateLimits)
+  } catch {
+    // pas de mesure cette fois
+  }
 }
 
 export async function quotaMesure($: EngineInterface, e: SessionMeasureInput): Promise<void> {
-  if (e.changed.includes('rateLimits')) await ecrire($, e.rateLimits).catch(() => undefined)
+  try {
+    if (e.changed.includes('rateLimits')) await ecrire($, e.rateLimits)
+  } catch {
+    // pas de mesure cette fois
+  }
 }
 
 export const register: Register = on => {

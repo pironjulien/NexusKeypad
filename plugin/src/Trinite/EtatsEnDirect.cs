@@ -361,7 +361,24 @@ namespace Loupedeck.TrinitePlugin
             hooksAntigravity ??= HooksAntigravity;
             exe ??= Exe;
             catalogue ??= DossierCatalogue;
-            var avant = new[] { reglagesClaude, hooksAntigravity }.ToDictionary(c => c, c => File.Exists(c) ? File.ReadAllBytes(c) : null);
+            // Un fichier de réglages présent mais illisible (JSON cassé, fichier pris) : rien n'est fait et l'échec est
+            // rendu. Sauté en silence, le retrait était annoncé réussi, get.ps1 supprimait le programme et les hooks restés
+            // chez l'IA appelaient un exécutable disparu.
+            System.Collections.Generic.Dictionary<String, Byte[]?> avant;
+            try
+            {
+                avant = new[] { reglagesClaude, hooksAntigravity }.ToDictionary(c => c, c => File.Exists(c) ? File.ReadAllBytes(c) : null);
+                foreach (var chemin in avant.Keys.Where(c => Directory.Exists(Path.GetDirectoryName(c)) && Lire(c) is null))
+                {
+                    throw new IOException($"Réglages illisibles : {Path.GetFileName(chemin)}.");
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                PluginLog.Error(ex, "états en direct : rien n'a changé");
+                return false;
+            }
+
             try
             {
                 if (pose)

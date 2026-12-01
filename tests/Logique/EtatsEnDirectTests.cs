@@ -83,6 +83,37 @@ public sealed class EtatsEnDirectTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Reglages_illisibles_rien_n_est_annonce_fait(Boolean pose)
+    {
+        // A broken settings.json was skipped and the removal reported done: get.ps1 then deleted the helper while the
+        // hooks left in Claude still called it.
+        var dossier = Directory.CreateTempSubdirectory("nexus-etats-illisible").FullName;
+        try
+        {
+            var claude = Path.Combine(dossier, ".claude", "settings.json");
+            var gemini = Path.Combine(dossier, ".gemini", "config", "hooks.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(claude)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(gemini)!);
+            var paquet = Path.Combine(dossier, "paquet", "nexuskeypad-hook.exe");
+            Directory.CreateDirectory(Path.Combine(dossier, "paquet", EtatsEnDirect.DossierModsPaquet, ".claude-plugin"));
+            File.WriteAllText(paquet, "exe");
+            File.WriteAllText(Path.Combine(dossier, "paquet", EtatsEnDirect.DossierModsPaquet, ".claude-plugin", "marketplace.json"), "{}");
+            File.WriteAllText(claude, "{");
+            File.WriteAllText(gemini, """{"trinite-pad": {}, "autre-outil": {}}""");
+            var hooksAvant = File.ReadAllText(gemini);
+            Vrai(!EtatsEnDirect.Appliquer(paquet, pose, claude, gemini, Path.Combine(dossier, "local", "nexuskeypad-hook.exe"), Path.Combine(dossier, "local", "claude-marketplace")),
+                "Unreadable Claude settings: the change is refused, never reported done.");
+            Vrai(File.ReadAllText(claude) == "{" && File.ReadAllText(gemini) == hooksAvant, "Nothing is changed on either side.");
+        }
+        finally
+        {
+            Directory.Delete(dossier, true);
+        }
+    }
+
     [Fact]
     public void Pose_et_retrait_dans_des_profils_d_essai()
     {

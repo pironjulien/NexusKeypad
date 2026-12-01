@@ -175,8 +175,9 @@ one or the other. The [Marketplace editions](#other-editions) are the same code,
 - **Task Manager on Performance**: set `"DefaultStartPage": 1` in
   `%LOCALAPPDATA%\Microsoft\Windows\TaskManager\settings.json` while Task Manager is closed.
 
-The two bottom buttons of the keypad switch pages. A hidden page costs nothing: it is neither read nor drawn until the
-keypad shows it.
+The two bottom buttons of the keypad switch pages. A hidden page is never drawn, and page 2 (Chrome titles,
+phone notifications, PC health) is not read until the keypad shows it; the agents' states are read every second on
+either page, so that an alert is ready when you come back.
 
 <details><summary><b>Website key</b></summary>
 
@@ -398,8 +399,9 @@ its own service under that app's privacy policy. See the [Privacy Policy](PRIVAC
 - **Clipboard**: Screen capture and Photo put the image in the clipboard and paste it; the keypad does not press Send.
   Codex voice chat, when used as the microphone fallback, follows Codex's own voice behavior.
 - **Remove the complete edition**: run the downloaded official installer as `pwsh -File .\get.ps1 -Remove`. It
-  disconnects the NexusKeypad integrations it installed, removes the Logi plugin and its assigned keys, and preserves
-  the profile backup. Connector caches, quota files and captured images may remain; after disconnection, remove
+  disconnects the NexusKeypad integrations it installed, removes the Logi plugin and its NexusKeypad key profile, and
+  makes your own profile active again. If an AI app cannot be disconnected (its settings file is unreadable), the
+  installer says so, exits with an error and keeps the helper that app still calls. Connector caches, quota files and captured images may remain; after disconnection, remove
   `%LOCALAPPDATA%\NexusKeypad` and `~/.nexus/trinite` if you no longer need them. For a Marketplace edition, disconnect
   its AI integrations first with that edition's per-AI NexusKeypad actions, then uninstall it in Logi Options+.
 
@@ -408,9 +410,12 @@ its own service under that app's privacy policy. See the [Privacy Policy](PRIVAC
 ## Limitations
 
 - Built and tested on one setup (Windows 11 in French, MX Creative Keypad). The plugin finds some buttons by their
-  label, in **French or English** for Claude (dictation, usage button and its quota fallback) and Codex (voice chat,
-  dictation), English for Antigravity, taken from the apps' own language files. With another app language these
-  presses do nothing; the states, alerts, Codex and Antigravity quotas, capture and page 2 do not depend on it.
+  label, in **French or English** for Claude (dictation, usage button and its quota fallback, the conversation title
+  that lets a head move to the next conversation, the scroll to the last message) and Codex (voice chat, dictation),
+  English for Antigravity, taken from the apps' own language files; the Store and Windows Update key finds their
+  buttons in French or English too. With another app or Windows language these presses do nothing (a Claude head
+  opens the app or its first conversation, the updates key ends on its failure mark); the states, alerts, Codex and
+  Antigravity quotas, capture and the rest of page 2 do not depend on it.
 - The agents' apps change often; a new version can move a button the plugin relies on.
 - While the PC screen is off, Logi Options+ puts the keypad to sleep. The NexusKeypad edition keeps it lit (it restarts
   the plugin service with Logi's official tool, which keeps the keypad on without waking the screen) and shows a night

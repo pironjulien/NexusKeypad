@@ -34,12 +34,22 @@ async function write($: EngineInterface, windows: Window[] | undefined): Promise
 
 // Exported for register.tsx: the app refuses the whole module when on('session.start') is registered twice without a
 // filter, so its single start handler calls quotaAtStart instead of registering this one.
+// Never throws: a usage that cannot be read or written must not break the session's own start or measure (the
+// .catch() on write() alone left a failing $.session.usage() to reject the whole session.start handler).
 export async function quotaAtStart($: EngineInterface): Promise<void> {
-  await write($, (await $.session.usage()).rateLimits).catch(() => undefined)
+  try {
+    await write($, (await $.session.usage()).rateLimits)
+  } catch {
+    // no measure this time
+  }
 }
 
 export async function quotaMeasure($: EngineInterface, e: SessionMeasureInput): Promise<void> {
-  if (e.changed.includes('rateLimits')) await write($, e.rateLimits).catch(() => undefined)
+  try {
+    if (e.changed.includes('rateLimits')) await write($, e.rateLimits)
+  } catch {
+    // no measure this time
+  }
 }
 
 export const register: Register = on => {

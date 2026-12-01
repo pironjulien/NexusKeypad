@@ -42,9 +42,13 @@ try {
     $env:NEXUS_KEYPAD_LOGI = $logi
     $env:NEXUS_KEYPAD_SOURCE = $paquet
 
+    # Un profil que Logi a laissé illisible n'est pas le nôtre : il ne fait pas échouer une installation déjà faite.
+    New-Item -ItemType Directory -Force (Join-Path $profils 'Profiles\CASSE') | Out-Null
+    Set-Content (Join-Path $profils 'Profiles\CASSE\ProfileInfo.json') '{' -Encoding UTF8
     $env:NEXUS_PACK = '1'
     $sortie = Lancer @()
     Remove-Item Env:NEXUS_PACK
+    Remove-Item (Join-Path $profils 'Profiles\CASSE') -Recurse -Force
     if ($sortie[-1] -ne 'NEXUS_PACK_RESULT Plugin=installed; Keys=guided; Live states=asked by the plugin; AI connections=left (test folder)') { throw "pack : $($sortie[-1])" }
     if (-not (Test-Path (Join-Path $logi 'Plugins\NexusKeypad\bin\NexusKeypadPlugin.dll'))) { throw 'plugin absent du dossier des plugins' }
     if ((Actions).Count) { throw 'pack : des touches ont été posées sans question' }
@@ -81,7 +85,20 @@ try {
     $null = Lancer @('-Keys', 'yes')
     if ((Get-Content $profil -Raw) -cne $origine -or (Test-Path $sauvegarde)) { throw 'ancienne pose : profil d''origine pas rendu depuis sa sauvegarde' }
     if ((Actions (Join-Path (Nexus)[0].FullName 'ProfileInfo.json')).Count -ne 18) { throw 'ancienne pose : touches absentes du profil NexusKeypad' }
+
+    # Déconnexion d'une IA refusée : le programme que ses hooks appellent encore reste, et le retrait n'est pas annoncé
+    # réussi (il rendait 0 et supprimait le programme).
+    $programme = Join-Path $logi 'NexusKeypadData\hook\nexuskeypad-hook.exe'
+    New-Item -ItemType Directory -Force (Split-Path $programme) | Out-Null
+    Set-Content $programme 'exe'
+    $env:NEXUS_KEYPAD_LIVE = 'failed'
+    $sortie = & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $racine 'get.ps1') -Remove 2>&1
+    $codeRefus = $LASTEXITCODE
+    Remove-Item Env:NEXUS_KEYPAD_LIVE
+    if ($codeRefus -ne 1 -or -not (Test-Path $programme) -or ($sortie -match 'NexusKeypad removed\.')) { throw "retrait après une déconnexion refusée : code $codeRefus`n$($sortie -join "`n")" }
+    $null = Lancer @('-Keys', 'no')
     $null = Lancer @('-Remove')
+    if (Test-Path $programme) { throw 'retrait réussi : le programme des hooks est resté' }
 } finally {
     Remove-Item Env:NEXUS_KEYPAD_LOGI, Env:NEXUS_KEYPAD_SOURCE, Env:NEXUS_PACK -ErrorAction SilentlyContinue
     Remove-Item $Travail -Recurse -Force -ErrorAction SilentlyContinue

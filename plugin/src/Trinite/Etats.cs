@@ -24,7 +24,7 @@ namespace Loupedeck.TrinitePlugin
         private static readonly String Maison = Environment.GetEnvironmentVariable("USERPROFILE") ?? "";
         private static readonly String Local = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "";
 #if !POSTE
-        private static readonly String DossierEtats = Path.Combine(Maison, ".nexus", "trinite");
+        internal static readonly String DossierEtats =Path.Combine(Maison, ".nexus", "trinite");
         private static readonly String DossierCodex = Path.Combine(Maison, ".codex");
         private static readonly String DossierRelais = Path.Combine(Maison, ".nexus", "relay", "v1");
         private static readonly TimeSpan Fenetre = TimeSpan.FromDays(3); // au-delà, une conversation n'est plus « active »
@@ -455,6 +455,45 @@ namespace Loupedeck.TrinitePlugin
             { Relais: false } => 1,
             _ => 0,
         };
+
+        // États écrits par les hooks, un fichier par session, que rien ne retirait (772 fichiers en cinq semaines, dont
+        // 75 verrous de Codex). Un état n'est plus lu après 12 h (Traduire), une conversation après 3 jours (Fenetre) :
+        // ceux de plus de 7 jours partent, au chargement du plugin. Un verrou ne part qu'avec son état (absent ou aussi
+        // ancien) ; pris par un hook, sa suppression est refusée et il reste.
+        internal static Int32 PurgerEtats(String racine, DateTime maintenantUtc)
+        {
+            var age = TimeSpan.FromDays(7);
+            var retires = 0;
+            foreach (var nom in new[] { "claude", "codex", "antigravity", Path.Combine("diagnostics", "codex") })
+            {
+                var dossier = new DirectoryInfo(Path.Combine(racine, nom));
+                if (!dossier.Exists)
+                {
+                    continue;
+                }
+
+                foreach (var f in dossier.EnumerateFiles().Where(f => f.Extension is ".json" or ".lock" or ".tmp" && maintenantUtc - f.LastWriteTimeUtc > age).ToList())
+                {
+                    var etat = new FileInfo(Path.ChangeExtension(f.FullName, ".json"));
+                    if (f.Extension == ".lock" && etat.Exists && maintenantUtc - etat.LastWriteTimeUtc <= age)
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        f.Delete();
+                        retires++;
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        // pris par un hook en cours : au prochain chargement
+                    }
+                }
+            }
+
+            return retires;
+        }
 
         private Boolean Vu(Int32 agent, String id, DateTime depuis) => this._vues.TryGetValue($"{agent}:{id}", out var quand) && quand > depuis;
 

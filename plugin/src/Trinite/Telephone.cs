@@ -78,8 +78,19 @@ namespace Loupedeck.TrinitePlugin
                 lignes.Count(l => l.Contains("pkg=com.google.android.apps.messaging ", StringComparison.Ordinal) && Vraie(l, "msg")));
         }
 
+        // Le tour de 3 s est le filet de la veille (inotifyd) : tant qu'elle écoute, le téléphone prévient lui-même et le
+        // filet ne sonde plus que toutes les 30 s (photo supprimée, événement manqué). Avant, « adb devices » puis « ls »
+        // partaient toutes les 3 s en plus de la veille : deux processus et un aller-retour radio, environ 57 000 par jour.
+        private volatile Boolean _ecoute;
+        private DateTime _sonde = DateTime.MinValue;
+
+        internal static Boolean FiletDu(Boolean ecoute, TimeSpan depuisLaSonde) => !ecoute || depuisLaSonde >= TimeSpan.FromSeconds(30);
+
+        public Boolean FiletDu() => FiletDu(this._ecoute, DateTime.UtcNow - this._sonde);
+
         public void Rafraichir()
         {
+            this._sonde = DateTime.UtcNow;
             var adb = this._adb ??= TrouverAdb();
             var serie = adb is null ? null : this.Connecter(adb);
             if (adb is null || serie is null)
@@ -213,15 +224,23 @@ namespace Loupedeck.TrinitePlugin
                 CreateNoWindow = true,
             }) ?? throw new IOException("adb ne démarre pas.");
             this._veilleur = p;
-            String? ligne;
-            while (!this._fini && (ligne = p.StandardOutput.ReadLine()) is not null)
+            this._ecoute = true;
+            try
             {
-                // « w<TAB>/sdcard/DCIM/Camera<TAB>20261023_163347.jpg » ; un fichier caché est une écriture en cours.
-                var nom = ligne.Split('\t').LastOrDefault() ?? "";
-                if (!nom.StartsWith('.') && Images.Contains(Path.GetExtension(nom).ToLowerInvariant()))
+                String? ligne;
+                while (!this._fini && (ligne = p.StandardOutput.ReadLine()) is not null)
                 {
-                    nouvelle();
+                    // « w<TAB>/sdcard/DCIM/Camera<TAB>20261023_163347.jpg » ; un fichier caché est une écriture en cours.
+                    var nom = ligne.Split('\t').LastOrDefault() ?? "";
+                    if (!nom.StartsWith('.') && Images.Contains(Path.GetExtension(nom).ToLowerInvariant()))
+                    {
+                        nouvelle();
+                    }
                 }
+            }
+            finally
+            {
+                this._ecoute = false; // liaison perdue : le filet reprend toutes les 3 s
             }
 
             if (!p.HasExited)

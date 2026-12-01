@@ -1,8 +1,8 @@
 # NexusKeypad
 
 **Antigravity's live state on your Logitech MX Creative Keypad.** The keypad shows when Antigravity is thinking,
-using a tool or done, and plays a short note when a task ends. The skill diagnoses, enables or disables the
-connection on request.
+using a tool or done. Once the keypad has set up Antigravity's connection (press its character on the keypad), a
+short note also plays when a task ends. The skill diagnoses, enables or disables the connection on request.
 
 ## Requirements
 

@@ -375,11 +375,28 @@ namespace Loupedeck.TrinitePlugin
             this._filGestes.Start();
             this._pilote = new Pilote(this);
             this._pilote.Demarrer();
+#if !POSTE
+            Task.Run(() =>
+            {
+                try
+                {
+                    var retires = Observateur.PurgerEtats(Observateur.DossierEtats, DateTime.UtcNow);
+                    if (retires > 0)
+                    {
+                        PluginLog.Info($"états des hooks : {retires} fichier(s) de plus de 7 jours retiré(s)");
+                    }
+                }
+                catch (Exception e)
+                {
+                    PluginLog.Error(e, "purge des états des hooks");
+                }
+            });
+#endif
             this._lecture = new Timer(_ => this.Lire(), null, 0, 1000);
             this._animation = new Timer(_ => this.Animer(), null, 500, AnimationMs);
 #if !POSTE
             // Photo du téléphone (page 1) : l'édition PC Dashboard ne lit du téléphone que ses notifications.
-            this._telephone = new Timer(_ => this.Telephone(), null, 1000, 3000);
+            this._telephone = new Timer(_ => this.Telephone(filet: true), null, 1000, 3000);
             this._observateur.Telephone.Veiller(() => Task.Run(this.Telephone));
 #endif
         }
@@ -719,9 +736,12 @@ namespace Loupedeck.TrinitePlugin
 
         // Une lecture à la fois : le rapatriement d'une photo par le Wi-Fi peut dépasser les 3 s entre deux tours. Une
         // demande arrivée pendant une lecture (le téléphone vient d'écrire une image) en relance une juste après.
-        private void Telephone()
+        private void Telephone() => this.Telephone(filet: false);
+
+        // filet : le tour de 3 s, sauté tant que le téléphone prévient lui-même (Telephone.FiletDu).
+        private void Telephone(Boolean filet)
         {
-            if (this._arret)
+            if (this._arret || (filet && !this._observateur.Telephone.FiletDu()))
             {
                 return;
             }
@@ -909,7 +929,7 @@ namespace Loupedeck.TrinitePlugin
             Boolean Montree(Conversation x) => (agent == 0 ? x.Titre : x.Id) == affichee;
             var ici = Array.FindIndex(liste, x => Montree(x) && x.Id == this._ouverte[agent]);
             ici = ici >= 0 ? ici : Array.FindIndex(liste, Montree);
-            PluginLog.Info($"tête {agent + 1} : {liste.Length} conversation(s), devant={devant}, affichée={affichee ?? "?"} (rang {ici})");
+            PluginLog.Info($"tête {agent + 1} : {liste.Length} conversation(s), devant={devant}, affichée={AfficheeAuJournal(agent, affichee)} (rang {ici})");
             if (instantane.Premiere(agent) is { Alerte: true } alerte && (ici < 0 || liste[ici] != alerte))
             {
                 return alerte;
@@ -922,6 +942,10 @@ namespace Loupedeck.TrinitePlugin
 
             return liste[(ici + 1) % liste.Length];
         }
+
+        // Conversation affichée, pour le journal : Claude n'est reconnue qu'à son titre, qui n'y est jamais écrit (la ligne
+        // 506 le disait, celle-ci l'écrivait à chaque appui d'une tête) ; les deux autres, à leur identifiant.
+        internal static String AfficheeAuJournal(Int32 agent, String? affichee) => affichee is null ? "?" : agent == 0 ? "lue" : affichee;
 
         // Descente hors de la file des gestes : elle ne prend ni le focus ni le clavier (défilement UI Automation ou du
         // DOM), et ses ~4 s (changement de vue de Claude, trois passes) faisaient abandonner les gestes pressés derrière.

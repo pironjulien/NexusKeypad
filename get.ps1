@@ -103,7 +103,8 @@ function Get-KeypadProfiles {
     foreach ($folder in @(Get-ChildItem -LiteralPath (Join-Path $app 'Profiles') -Directory -ErrorAction SilentlyContinue)) {
         $file = Join-Path $folder.FullName 'ProfileInfo.json'
         if (-not (Test-Path -LiteralPath $file)) { continue }
-        $data = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
+        # A profile Logi left unreadable is not ours: skipped, it must not fail an installation already done.
+        try { $data = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json } catch { continue }
         if ($data.displayName -ceq $Plugin -and "$($data.description)".StartsWith($ProfileMark)) {
             $nexus = $folder.Name; $origin = "$($data.description)".Substring($ProfileMark.Length)
         }
@@ -403,7 +404,7 @@ function Install-NexusKeypad {
     if ($placed -and $place -ne 'yes') { $place = 'already placed' }
     if ($place -eq 'ask') {
         Say ''
-        $answer = Read-Host 'Place the 18 keys on the keypad now? The plugin service restarts briefly and your current profile is backed up first (y/N)'
+        $answer = Read-Host 'Place the 18 keys on the keypad now? The plugin service restarts briefly; they go on their own NexusKeypad profile and your current profile is left as it is (y/N)'
         if ($answer -match '^(y|yes|o|oui)$') { $place = 'yes' } else { $place = 'no' }
     }
     $Results['Keys'] = switch ($place) { 'yes' { Set-Keys $hook } 'already placed' { 'already placed' } default { 'guided' } }
@@ -421,7 +422,8 @@ function Remove-NexusKeypad {
     $hook = Join-Path $Target 'bin\nexuskeypad-hook.exe'
     if (Test-Path -LiteralPath $hook) {
         if ($Sandbox) {
-            $Results['Live states'] = 'left (test folder)'  # the real Claude and Antigravity settings are not the test's
+            # The real Claude and Antigravity settings are not the test's; NEXUS_KEYPAD_LIVE=failed plays a refusal.
+            $Results['Live states'] = if ($env:NEXUS_KEYPAD_LIVE -eq 'failed') { 'failed' } else { 'left (test folder)' }
         } else {
             & $hook --remove | Out-Host
             $Results['Live states'] = if ($LASTEXITCODE) { 'failed' } else { 'removed' }
@@ -434,11 +436,14 @@ function Remove-NexusKeypad {
     } else {
         $Results['Plugin'] = 'absent'
     }
-    $data = Join-Path $env:LOCALAPPDATA 'NexusKeypad'
-    if (-not $Sandbox) {
-        foreach ($item in 'hook', 'claude-marketplace', 'etats-en-direct.json') {
-            Remove-Item -LiteralPath (Join-Path $data $item) -Recurse -Force -ErrorAction SilentlyContinue
-        }
+    $data = if ($Sandbox) { Join-Path $Logi 'NexusKeypadData' } else { Join-Path $env:LOCALAPPDATA 'NexusKeypad' }
+    if ($Results['Live states'] -eq 'failed') {
+        # The AI apps still call the helper: it stays, so they keep working, and the failure is not reported as done.
+        Say "NexusKeypad's plugin and keys are removed, but an AI app could not be disconnected (see above): its settings still name the helper, kept in $data\hook. Close that app, or repair its settings file, then install and remove again." Yellow
+        return 1
+    }
+    foreach ($item in 'hook', 'claude-marketplace', 'etats-en-direct.json') {
+        Remove-Item -LiteralPath (Join-Path $data $item) -Recurse -Force -ErrorAction SilentlyContinue
     }
     Say 'NexusKeypad removed. Your own keypad profile is active again.' Green
     return 0

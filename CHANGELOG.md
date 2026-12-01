@@ -5,6 +5,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.10.2] - 2026-12-01
+
+### Fixed
+- `get.ps1 -Remove` no longer reports a clean removal when an AI app could not be disconnected: it says so, exits with
+  an error and keeps the helper that app's hooks still call, instead of deleting it. A settings file that cannot be
+  read (broken JSON, file in use) is no longer skipped and reported as done, when setting up or removing live states.
+- A keypad profile that Logi left unreadable no longer fails an installation already done.
+- Claude's usage module never rejects a session's start or measure when the usage cannot be read or written.
+- The conversation title shown in Claude is no longer written to the keypad's log at each press of its head.
+
+### Changed
+- With a phone that announces its new photos itself, the keypad no longer starts `adb` every 3 seconds on top of it
+  (about 57,000 processes a day): one check every 30 seconds, and every 3 seconds again as soon as that link is lost.
+- Hook state files older than 7 days are removed when the plugin loads (they were kept forever, one or more per
+  conversation).
+- README: the labels read in French or English (Claude's conversation title and scroll, Store and Windows Update),
+  what a hidden page still reads, what `-Remove` does; the Antigravity Marketplace plugin says when its note plays.
+- CI: zizmor-action 0.9.2.
 ## [1.10.1] - 2026-12-01
 
 ### Fixed
@@ -1130,7 +1148,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.1...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.2...HEAD
+[1.10.2]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.1...v1.10.2
 [1.10.1]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/pironjulien/NexusKeypad/compare/v1.9.19...v1.10.0
 [1.9.19]: https://github.com/pironjulien/NexusKeypad/compare/v1.9.18...v1.9.19

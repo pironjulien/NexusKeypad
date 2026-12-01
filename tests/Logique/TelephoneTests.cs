@@ -40,6 +40,60 @@ public sealed class TelephoneTests
         Assert.Empty(Telephone.AEssayer("10.0.0.42:41111", [], echouees, enAttente: true));
     }
 
+    [Fact]
+    public void Le_tour_de_3_s_ne_sonde_plus_quand_le_telephone_previent()
+    {
+        // While inotifyd listens, the phone announces each new image itself: the 3-second round ran "adb devices" and
+        // "ls" on top of it, about 57,000 processes a day. It is now a 30-second safety net, and the 3-second round
+        // again as soon as the link is lost.
+        Assert.True(Telephone.FiletDu(ecoute: false, TimeSpan.FromSeconds(3)), "No listener: every round probes.");
+        Assert.False(Telephone.FiletDu(ecoute: true, TimeSpan.FromSeconds(3)), "Listening: the round is skipped.");
+        Assert.False(Telephone.FiletDu(ecoute: true, TimeSpan.FromSeconds(29)));
+        Assert.True(Telephone.FiletDu(ecoute: true, TimeSpan.FromSeconds(30)), "Listening: one probe every 30 seconds.");
+    }
+
+    [Fact]
+    public void Les_etats_des_hooks_de_plus_de_7_jours_sont_retires()
+    {
+        // Nothing removed the per-session state files of the hooks: 772 files in five weeks on the author's PC.
+        var racine = Dossier();
+        try
+        {
+            var maintenant = DateTime.UtcNow;
+            var (vieux, recent) = (maintenant.AddDays(-8), maintenant.AddDays(-6));
+            foreach (var nom in new[] { "claude", "codex", "antigravity", Path.Combine("diagnostics", "codex"), "photos" })
+            {
+                Directory.CreateDirectory(Path.Combine(racine, nom));
+            }
+
+            var partis = new[]
+            {
+                Poser(racine, @"claude\a.json", vieux), Poser(racine, @"claude\a.123.tmp", vieux), Poser(racine, @"antigravity\b.json", vieux),
+                Poser(racine, @"codex\c.json", vieux), Poser(racine, @"codex\c.lock", vieux), Poser(racine, @"codex\orphelin.lock", vieux),
+                Poser(racine, @"diagnostics\codex\c.json", vieux),
+            };
+            var restes = new[]
+            {
+                Poser(racine, @"claude\d.json", recent), Poser(racine, @"codex\e.json", recent), Poser(racine, @"codex\e.lock", vieux),
+                Poser(racine, @"photos\vieille.jpg", vieux), Poser(racine, "quota-claude.json", vieux), Poser(racine, @"claude\note.txt", vieux),
+            };
+            Assert.Equal(partis.Length, Observateur.PurgerEtats(racine, maintenant));
+            Assert.DoesNotContain(partis, File.Exists);
+            Assert.All(restes, f => Assert.True(File.Exists(f), f));
+        }
+        finally
+        {
+            Directory.Delete(racine, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, "Mon titre privé", "lue")]
+    [InlineData(0, null, "?")]
+    [InlineData(1, "0196f2c4-aaaa", "0196f2c4-aaaa")]
+    public void Le_titre_d_une_conversation_Claude_n_est_pas_ecrit_au_journal(Int32 agent, String? affichee, String attendu) =>
+        Assert.Equal(attendu, Moteur.AfficheeAuJournal(agent, affichee));
+
     private static String Dossier() => Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "nexuskeypad-cache-" + Guid.NewGuid().ToString("N"))).FullName;
 
     private static String Poser(String dossier, String nom, DateTime ecrit)

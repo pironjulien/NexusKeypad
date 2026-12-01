@@ -57,6 +57,9 @@ public sealed class JournalDurableTests : IDisposable
     {
         JournalDurable.Actif = false;
         JournalDurable.Ecrire("INFO", "code lancé par un test", null);
-        Assert.False(File.Exists(JournalDurable.Chemin));
+        // Another test class running at the same time may log through PluginLog between this test's set-up (active)
+        // and its first line: only this test's own line proves anything (seen red on 2026-12-01).
+        var chemin = JournalDurable.Chemin!;
+        Assert.False(File.Exists(chemin) && File.ReadAllText(chemin).Contains("code lancé par un test", StringComparison.Ordinal));
     }
 }
