@@ -51,7 +51,8 @@ namespace Loupedeck.TrinitePlugin
             // fait foi : une conversation supprimée n'y revient pas.
             if (!this._barreAgyLue)
             {
-                foreach (var id in HooksRecents("antigravity", TimeSpan.FromHours(12)).Where(i => !vues.Contains(i)))
+                foreach (var id in HooksRecents("antigravity", TimeSpan.FromHours(12))
+                    .Where(i => !vues.Contains(i) && ConversationAntigravityPresente(i, ConversationsAgy, AnnotationsAgy)))
                 {
                     if (this.ConversationAgy(id, NoteAntigravity(id).Titre ?? "Antigravity", DateTime.MinValue, false) is { Etat: not Etat.Repos } c)
                     {
@@ -126,6 +127,16 @@ namespace Loupedeck.TrinitePlugin
         // Dernière vue de la conversation notée par Antigravity lui-même (annotations/<id>.pbtxt, last_user_view_time) :
         // vue même quand il est lancé sans son port 9227 (raccourci Windows), où le pad ne voit pas la sélection (05/11).
         private static String AnnotationsAgy => Path.Combine(Maison, ".gemini", "antigravity", "annotations");
+
+        private static String ConversationsAgy => Path.Combine(Maison, ".gemini", "antigravity", "conversations");
+
+        // Une conversation supprimée dans Antigravity perd ses fiches (.db, .pb, .pbtxt), mais garde son fichier de hook :
+        // sans barre latérale (port 9227 muet), elle ne doit pas revenir en « Fini·alerte » pendant 12 h (02/12).
+        internal static Boolean ConversationAntigravityPresente(String id, String dossierConversations, String dossierAnnotations) =>
+            (!Directory.Exists(dossierConversations) && !Directory.Exists(dossierAnnotations))
+            || File.Exists(Path.Combine(dossierConversations, id + ".db"))
+            || File.Exists(Path.Combine(dossierConversations, id + ".pb"))
+            || File.Exists(Path.Combine(dossierAnnotations, id + ".pbtxt"));
 
         // Note entière : dernière vue, titre donné par l'utilisateur (renommage), archivée.
         private static (DateTime Vue, String? Titre, Boolean Archivee) NoteAntigravity(String id)

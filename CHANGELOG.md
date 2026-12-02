@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.10.5] - 2026-12-02
+
+### Fixed
+- Antigravity 2.37+ (Electron 44 / Chrome 136+) silently ignored `--remote-debugging-port=9227` unless `--user-data-dir` was set, leaving the app cut off from the keypad (`Relancer`). NexusKeypad now passes Antigravity's explicit `%APPDATA%\Antigravity` profile directory when launching or reopening it.
+- Deleted Antigravity conversations no longer linger for 12 hours as unseen finished alerts (green ring masking active work) when the sidebar port is unavailable: fallback hook-state tracking now ignores sessions whose `.db`, `.pb` and `.pbtxt` files are all gone while Antigravity's conversation store exists.
+
 ## [1.10.4] - 2026-12-01
 
 ### Added
@@ -1178,7 +1184,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.4...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.5...HEAD
+[1.10.5]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.4...v1.10.5
 [1.10.4]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.3...v1.10.4
 [1.10.3]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.2...v1.10.3
 [1.10.2]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.1...v1.10.2

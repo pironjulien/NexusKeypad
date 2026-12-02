@@ -116,6 +116,31 @@ public sealed class EtatsTests
     }
 
     [Fact]
+    public void Conversation_Antigravity_supprimee_ecartee_sans_port()
+    {
+        var racine = Directory.CreateTempSubdirectory("nexus-agy-presente").FullName;
+        try
+        {
+            var conversations = Path.Combine(racine, "conversations");
+            var annotations = Path.Combine(racine, "annotations");
+            Vrai(Observateur.ConversationAntigravityPresente("id", conversations, annotations), "sans dossiers Antigravity : état conservé");
+            Directory.CreateDirectory(conversations);
+            Directory.CreateDirectory(annotations);
+            Vrai(!Observateur.ConversationAntigravityPresente("supprimee", conversations, annotations), "conversation supprimée sans .db, .pb ni .pbtxt écartée");
+            File.WriteAllText(Path.Combine(conversations, "avec-db.db"), "");
+            Vrai(Observateur.ConversationAntigravityPresente("avec-db", conversations, annotations), "conversation avec .db gardée");
+            File.WriteAllText(Path.Combine(conversations, "avec-pb.pb"), "");
+            Vrai(Observateur.ConversationAntigravityPresente("avec-pb", conversations, annotations), "conversation avec .pb gardée");
+            File.WriteAllText(Path.Combine(annotations, "avec-note.pbtxt"), "");
+            Vrai(Observateur.ConversationAntigravityPresente("avec-note", conversations, annotations), "conversation avec .pbtxt gardée");
+        }
+        finally
+        {
+            Directory.Delete(racine, true);
+        }
+    }
+
+    [Fact]
     public void Resume_de_fin_de_tour_de_Claude()
     {
         var fiche = "\"x\":1,\"postTurnSummary\":{\"status_category\":\"blocked\",\"status_detail\":\"d\",\"needs_action\":\"Choisir\",\"summarizes_uuid\":\"d8425fa8-1f9b-4e82\"},\"y\":2";

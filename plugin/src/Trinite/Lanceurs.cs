@@ -290,12 +290,29 @@ namespace Loupedeck.TrinitePlugin
             return true;
         }
 
-        internal static ProcessStartInfo CommandeAntigravity(String exe, Boolean dejaOuverte = false)
+        internal static String ProfilAntigravity =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Antigravity");
+
+        internal static ProcessStartInfo CommandeAntigravity(String exe, Boolean dejaOuverte = false) =>
+            CommandeAntigravity(exe, ProfilAntigravity, dejaOuverte);
+
+        internal static ProcessStartInfo CommandeAntigravity(String exe, String? profil, Boolean dejaOuverte = false)
         {
             var info = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe) };
             if (!dejaOuverte)
             {
-                info.Arguments = $"--remote-debugging-port={Cdp.PortAntigravity} --remote-debugging-address=127.0.0.1";
+                // Chrome 136+ (Electron 44 in Antigravity 2.37+) ignores --remote-debugging-port unless --user-data-dir is set.
+                var arguments = new List<String>
+                {
+                    $"--remote-debugging-port={Cdp.PortAntigravity}",
+                    "--remote-debugging-address=127.0.0.1",
+                };
+                if (!String.IsNullOrWhiteSpace(profil))
+                {
+                    arguments.Add($"--user-data-dir={profil}");
+                }
+
+                info.Arguments = UserApplication.ArgumentString([.. arguments]);
             }
 
             return info;

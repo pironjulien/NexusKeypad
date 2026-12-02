@@ -104,8 +104,18 @@ public sealed class LanceursTests
     {
         var exe = @"C:\Program Files\Antigravity\Antigravity.exe";
         var commande = Lanceurs.CommandeAntigravity(exe);
-        Vrai(commande.FileName == exe && commande.ArgumentList.Count == 0 && commande.Arguments ==
-            "--remote-debugging-port=9227 --remote-debugging-address=127.0.0.1", "chemin à espaces isolé et port local");
+        Vrai(commande.FileName == exe && commande.ArgumentList.Count == 0
+            && ArgumentsWindows.Decoder("Antigravity.exe " + commande.Arguments).Skip(1).SequenceEqual([
+                "--remote-debugging-port=9227",
+                "--remote-debugging-address=127.0.0.1",
+                $"--user-data-dir={Lanceurs.ProfilAntigravity}",
+            ]), "chemin à espaces isolé, port local et profil explicite pour Electron 44 / Chrome 136+");
+        var espace = Lanceurs.CommandeAntigravity(exe, @"C:\Users\Alice Bob\AppData\Roaming\Antigravity");
+        Vrai(ArgumentsWindows.Decoder("Antigravity.exe " + espace.Arguments).Skip(1).SequenceEqual([
+            "--remote-debugging-port=9227",
+            "--remote-debugging-address=127.0.0.1",
+            @"--user-data-dir=C:\Users\Alice Bob\AppData\Roaming\Antigravity",
+        ]), "profil à espaces conservé en un seul argument");
         var rappel = Lanceurs.CommandeAntigravity(exe, dejaOuverte: true);
         Vrai(rappel.FileName == exe && rappel.Arguments.Length == 0 && rappel.ArgumentList.Count == 0, "application existante : activation sans nouveaux arguments de connexion");
         var originaux = new[] { "", "a b", "quote\"value", @"end\", @"spaces\ and\", "é & % $(literal)", "line\nbreak" };
