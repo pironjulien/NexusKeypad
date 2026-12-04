@@ -92,7 +92,8 @@ namespace Loupedeck.TrinitePlugin
             }
 
             // Antigravity : exclure les pages d'attente data: et les onglets web externes ouverts dans son navigateur intégré ;
-            // s'il reste plusieurs pages locales (ex. aperçu localhost), préférer celle dont le titre finit par Antigravity.
+            // s'il reste plusieurs pages locales (ex. aperçu localhost), préférer celle dont le titre finit par Antigravity,
+            // sinon son serveur HTTPS local (127.0.0.1), avant tout autre aperçu local.
             var locales = pages.Where(t =>
             {
                 var adresse = t.GetProperty("url").GetString();
@@ -107,7 +108,16 @@ namespace Loupedeck.TrinitePlugin
             var principale = locales.FirstOrDefault(t =>
                 t.TryGetProperty("title", out var titre) && titre.GetString() is { } nom
                 && (nom.EndsWith(" - Antigravity", StringComparison.Ordinal) || nom == "Antigravity"));
-            return principale.ValueKind == JsonValueKind.Object ? principale : locales[0];
+            if (principale.ValueKind == JsonValueKind.Object)
+            {
+                return principale;
+            }
+
+            var httpsBoucle = locales.FirstOrDefault(t =>
+                Uri.TryCreate(t.GetProperty("url").GetString(), UriKind.Absolute, out var uri)
+                && String.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+                && String.Equals(uri.Host, "127.0.0.1", StringComparison.Ordinal));
+            return httpsBoucle.ValueKind == JsonValueKind.Object ? httpsBoucle : locales[0];
         }
 
         // Une liaison avec une page : commandes numérotées, réponse attendue pour chacune.

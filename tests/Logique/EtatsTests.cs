@@ -162,6 +162,16 @@ public sealed class EtatsTests
             """);
         Vrai(Cdp.SelectionnerPage(uniquementExterne.RootElement, Cdp.PortAntigravity) is null,
             "aucune page locale : rien n'est sélectionné");
+
+        using var sansTitreAntigravity = System.Text.Json.JsonDocument.Parse("""
+            [
+              { "type": "page", "title": "Mon app", "url": "http://localhost:3000/" },
+              { "type": "page", "title": "Fenêtre sans suffixe", "url": "https://127.0.0.1:59367/onboarding" }
+            ]
+            """);
+        Vrai(Cdp.SelectionnerPage(sansTitreAntigravity.RootElement, Cdp.PortAntigravity) is { } h
+            && h.GetProperty("url").GetString() == "https://127.0.0.1:59367/onboarding",
+            "sans suffixe Antigravity, le serveur HTTPS 127.0.0.1 passe avant localhost");
     }
 
     [Fact]

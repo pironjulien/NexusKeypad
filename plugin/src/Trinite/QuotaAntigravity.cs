@@ -101,10 +101,24 @@ namespace Loupedeck.TrinitePlugin
         public static Quota? Lire(Boolean ouvrir)
         {
             var texte = Cdp.Evaluer(Cdp.PortAntigravity, ouvrir ? Actif : Passif, attente: 10);
-            if (texte is not { ValueKind: JsonValueKind.String } t) { return null; }
+            if (texte is not { ValueKind: JsonValueKind.String } t)
+            {
+                if (ouvrir)
+                {
+                    PluginLog.Warning("Antigravity : lecture active du quota sans réponse CDP (page ou bouton Settings introuvable)");
+                }
+
+                return null;
+            }
+
             var modele = Cdp.Evaluer(Cdp.PortAntigravity, Js.ModeleAntigravity, attente: 1);
             var nom = modele is { ValueKind: JsonValueKind.String } m ? m.GetString() : null;
             var quota = Analyser(t.GetString(), nom);
+            if (quota is null && ouvrir)
+            {
+                PluginLog.Warning("Antigravity : texte de la page Models illisible pour le quota");
+            }
+
             // Une archive n'a pas de sélecteur : conserver alors la dernière sélection réellement observée.
             // Un nouveau libellé présent mais inconnu efface cette sélection et reprend le maximum historique.
             return nom is null && quota is not null && Garde(out _)?.GroupeSelectionne is String dernier
