@@ -141,6 +141,30 @@ public sealed class EtatsTests
     }
 
     [Fact]
+    public void Cdp_Antigravity_ignore_onglets_web_externes()
+    {
+        using var liste = System.Text.Json.JsonDocument.Parse("""
+            [
+              { "type": "page", "title": "Claude for Open Source", "url": "https://claude.com/contact-sales/claude-for-oss" },
+              { "type": "page", "title": "", "url": "data:text/html,loading" },
+              { "type": "page", "title": "Apercu local", "url": "http://localhost:3000/" },
+              { "type": "page", "title": "Tache - Documents - Antigravity", "url": "https://127.0.0.1:59367/c/abc" }
+            ]
+            """);
+        var choisie = Cdp.SelectionnerPage(liste.RootElement, Cdp.PortAntigravity);
+        Vrai(choisie is { } p && p.GetProperty("url").GetString() == "https://127.0.0.1:59367/c/abc",
+            "page Antigravity locale choisie malgré l'onglet web externe et l'aperçu localhost devant");
+
+        using var uniquementExterne = System.Text.Json.JsonDocument.Parse("""
+            [
+              { "type": "page", "title": "Claude", "url": "https://claude.com/" }
+            ]
+            """);
+        Vrai(Cdp.SelectionnerPage(uniquementExterne.RootElement, Cdp.PortAntigravity) is null,
+            "aucune page locale : rien n'est sélectionné");
+    }
+
+    [Fact]
     public void Resume_de_fin_de_tour_de_Claude()
     {
         var fiche = "\"x\":1,\"postTurnSummary\":{\"status_category\":\"blocked\",\"status_detail\":\"d\",\"needs_action\":\"Choisir\",\"summarizes_uuid\":\"d8425fa8-1f9b-4e82\"},\"y\":2";

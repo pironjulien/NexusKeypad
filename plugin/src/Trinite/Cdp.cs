@@ -73,6 +73,43 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
+        // Sélectionne la cible CDP correspondant à l'appli (jamais un onglet web externe ouvert dans Antigravity).
+        public static JsonElement? SelectionnerPage(JsonElement liste, Int32 port, String? url = null)
+        {
+            var pages = liste.EnumerateArray().Where(t =>
+                t.TryGetProperty("type", out var tp) && tp.GetString() == "page"
+                && t.TryGetProperty("url", out var up) && up.GetString() is not null);
+            if (url is not null)
+            {
+                var exacte = pages.FirstOrDefault(t => t.GetProperty("url").GetString() == url);
+                return exacte.ValueKind == JsonValueKind.Object ? exacte : null;
+            }
+
+            if (port == PortCodex)
+            {
+                var codex = pages.FirstOrDefault(t => t.GetProperty("url").GetString() == "app://-/index.html");
+                return codex.ValueKind == JsonValueKind.Object ? codex : null;
+            }
+
+            // Antigravity : exclure les pages d'attente data: et les onglets web externes ouverts dans son navigateur intégré ;
+            // s'il reste plusieurs pages locales (ex. aperçu localhost), préférer celle dont le titre finit par Antigravity.
+            var locales = pages.Where(t =>
+            {
+                var adresse = t.GetProperty("url").GetString();
+                return Uri.TryCreate(adresse, UriKind.Absolute, out var uri)
+                    && (uri.IsLoopback || String.Equals(uri.Scheme, "app", StringComparison.OrdinalIgnoreCase));
+            }).ToArray();
+            if (locales.Length == 0)
+            {
+                return null;
+            }
+
+            var principale = locales.FirstOrDefault(t =>
+                t.TryGetProperty("title", out var titre) && titre.GetString() is { } nom
+                && (nom.EndsWith(" - Antigravity", StringComparison.Ordinal) || nom == "Antigravity"));
+            return principale.ValueKind == JsonValueKind.Object ? principale : locales[0];
+        }
+
         // Une liaison avec une page : commandes numérotées, réponse attendue pour chacune.
         private sealed class Session : IDisposable
         {
@@ -85,14 +122,7 @@ namespace Loupedeck.TrinitePlugin
             public static Session? Ouvrir(Int32 port, String? url, Int32 attente)
             {
                 using var liste = JsonDocument.Parse(Http.GetStringAsync($"http://127.0.0.1:{port}/json/list").GetAwaiter().GetResult());
-
-                // Page principale : Codex sert app://-/index.html ; Antigravity garde parfois une page d'attente data:
-                var page = liste.RootElement.EnumerateArray().FirstOrDefault(t =>
-                    t.GetProperty("type").GetString() == "page"
-                    && (url is not null ? t.GetProperty("url").GetString() == url
-                        : port == PortCodex ? t.GetProperty("url").GetString() == "app://-/index.html"
-                        : t.GetProperty("url").GetString() is { } adresse && !adresse.StartsWith("data:", StringComparison.Ordinal)));
-                if (page.ValueKind != JsonValueKind.Object)
+                if (SelectionnerPage(liste.RootElement, port, url) is not { } page)
                 {
                     return null;
                 }
