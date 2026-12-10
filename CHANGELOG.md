@@ -5,9 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.10.6] - 2026-12-10
+
 ### Fixed
 - The keypad no longer stays dark after the PC screen wakes up when Logi's plugin service, relaunched overnight to keep it lit, has lost it: if the keypad asks for no image within 10 seconds of the wake-up, NexusKeypad relaunches the service once (NexusKeypad edition).
 - `get.ps1 -LogiService stop|start` no longer ends its failures with "Installation refused" when nothing is being installed.
+- Antigravity: external web tabs open in the app are no longer taken for its own pages when reading its state, and its debugging port is reached on `127.0.0.1` first; failed quota reads are logged.
 
 ## [1.10.5] - 2026-12-02
 
@@ -1188,7 +1191,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.5...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.6...HEAD
+[1.10.6]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.5...v1.10.6
 [1.10.5]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.4...v1.10.5
 [1.10.4]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.3...v1.10.4
 [1.10.3]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.2...v1.10.3
