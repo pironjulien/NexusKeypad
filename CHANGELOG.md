@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.10.7] - 2026-12-10
+
+### Security
+- Built with .NET 11.0.1, Microsoft's security update of 2026-12-08: the AI hook, compiled ahead of time with Native AOT, embeds the fixed runtime.
+  Nothing changes in how you use it; the update arrives like any other version.
+
 ## [1.10.6] - 2026-12-10
 
 ### Fixed
@@ -1191,7 +1197,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.6...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.7...HEAD
+[1.10.7]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.6...v1.10.7
 [1.10.6]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.5...v1.10.6
 [1.10.5]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.4...v1.10.5
 [1.10.4]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.3...v1.10.4
