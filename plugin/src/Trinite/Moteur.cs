@@ -182,6 +182,7 @@ namespace Loupedeck.TrinitePlugin
         private Int32 _lectureOccupee;
 #if NEXUS || DEBUG
         private readonly GardeLogi _gardeLogi = new(GardeLogi.Defaut, () => DateTime.UtcNow);
+        private readonly ReveilPad _reveilPad = new();
 #endif
 #if !POSTE
         private String _resumeJournal = ""; // dernier résumé écrit au journal (états, tranches de quota)
@@ -686,6 +687,16 @@ namespace Loupedeck.TrinitePlugin
                 if (avant.Eteint != this._instantane.Eteint)
                 {
                     PluginLog.Info(this._instantane.Eteint ? "écran éteint : ciel de nuit" : "écran rallumé : le pad est redessiné");
+#if NEXUS || DEBUG
+                    if (this._instantane.Eteint)
+                    {
+                        this._reveilPad.Eteindre();
+                    }
+                    else
+                    {
+                        this._reveilPad.Reveiller(this._horloge.Elapsed.TotalSeconds);
+                    }
+#endif
                     this.Tout();
                 }
 
@@ -693,6 +704,11 @@ namespace Loupedeck.TrinitePlugin
                 if (garder)
                 {
                     GarderAllume();
+                }
+                else if (this._reveilPad.Muet(this._horloge.Elapsed.TotalSeconds, Volatile.Read(ref this._demande)))
+                {
+                    PluginLog.Warning($"écran rallumé : le pad n'a demandé aucune image en {ReveilPad.Delai:0} s, service Logi relancé");
+                    GarderAllume(reveil: true);
                 }
 #endif
             }
@@ -731,14 +747,15 @@ namespace Loupedeck.TrinitePlugin
         // 3 s après l'extinction (l'ordre est passé), au plus une fois par minute (GardeLogi) ; l'agent clavier/souris n'est
         // pas touché. La relance, son contrôle pendant une minute et son journal sont faits par l'exécutable natif du paquet
         // (nexuskeypad-hook logi-garder-allume, hook\GarderAllume.cs, une seule à la fois), créé directement par WMI : enfant
-        // du service, il mourrait avec lui.
-        private static void GarderAllume()
+        // du service, il mourrait avec lui. La même relance sert au réveil d'un pad resté muet (ReveilPad).
+        private static void GarderAllume(Boolean reveil = false)
         {
+            var quand = reveil ? "écran rallumé" : "écran éteint";
             try
             {
                 if (EtatsEnDirect.ExePaquet is not { } exe || !File.Exists(exe))
                 {
-                    PluginLog.Warning("écran éteint : exécutable du paquet introuvable, pad laissé à Logi");
+                    PluginLog.Warning($"{quand} : exécutable du paquet introuvable, pad laissé à Logi");
                     return;
                 }
 
@@ -747,11 +764,14 @@ namespace Loupedeck.TrinitePlugin
                 var code = CreerParWmi(ligne, Path.GetDirectoryName(exe)!);
                 if (code != 0)
                 {
-                    PluginLog.Warning($"écran éteint : relance du service Logi refusée par WMI (code {code}), pad laissé à Logi");
+                    PluginLog.Warning($"{quand} : relance du service Logi refusée par WMI (code {code}), pad laissé à Logi");
                     return;
                 }
 
-                PluginLog.Info("écran éteint : service Logi relancé pour garder le pad allumé");
+                if (!reveil)
+                {
+                    PluginLog.Info("écran éteint : service Logi relancé pour garder le pad allumé");
+                }
             }
             catch (Exception e)
             {

@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The keypad no longer stays dark after the PC screen wakes up when Logi's plugin service, relaunched overnight to keep it lit, has lost it: if the keypad asks for no image within 10 seconds of the wake-up, NexusKeypad relaunches the service once (NexusKeypad edition).
+- `get.ps1 -LogiService stop|start` no longer ends its failures with "Installation refused" when nothing is being installed.
+
 ## [1.10.5] - 2026-12-02
 
 ### Fixed
