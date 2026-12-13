@@ -83,4 +83,33 @@ public sealed class GardeLogiTests : IDisposable
         Assert.NotEqual(Moteur.ResumeJournal(Avec(0.98)), Moteur.ResumeJournal(Avec(1.0)));
         Assert.Contains("quota 5 h ≥ 50 % semaine < 50 %", Moteur.ResumeJournal(Avec(0.52)), StringComparison.Ordinal);
     }
+
+    // 13/12: 950 "conversations" lines in 7 days, most for Claude or Antigravity going between idle, working and
+    // background, or one more conversation open. Those stay out of the line; opening or closing an app, what calls the
+    // user (question, end, permission, error, limit, unseen alert) and a quota band still change it.
+    [Fact]
+    public void Ligne_du_journal_ne_change_que_pour_un_etat_utile()
+    {
+        Instantane Avec(Boolean ouverte, params Conversation[] conversations) => Instantane.Vide with
+        {
+            Conversations = [conversations, [], []], Ouvertes = [conversations.Length, 0, 0], Ouverte = [ouverte, false, false],
+        };
+        Conversation C(Etat etat, Boolean vu = true, String id = "a") => new(0, id, "t", etat, DateTime.UnixEpoch, DateTime.UnixEpoch, vu);
+
+        var travaille = Moteur.ResumeJournal(Avec(true, C(Etat.Travaille)));
+        Assert.Equal(travaille, Moteur.ResumeJournal(Avec(true, C(Etat.Repos))));
+        Assert.Equal(travaille, Moteur.ResumeJournal(Avec(true, C(Etat.EnFond))));
+        Assert.Equal(travaille, Moteur.ResumeJournal(Avec(true, C(Etat.Travaille), C(Etat.Repos, id: "b"))));
+        Assert.Contains("claude : ouvert ;", travaille, StringComparison.Ordinal);
+
+        Assert.NotEqual(travaille, Moteur.ResumeJournal(Avec(false, C(Etat.Travaille))));
+        Assert.NotEqual(travaille, Moteur.ResumeJournal(Avec(true)));
+        foreach (var etat in new[] { Etat.Attend, Etat.Fini, Etat.Autorisation, Etat.Erreur, Etat.Limite })
+        {
+            Assert.NotEqual(travaille, Moteur.ResumeJournal(Avec(true, C(etat))));
+        }
+
+        Assert.Contains("claude : Fini·alerte ;", Moteur.ResumeJournal(Avec(true, C(Etat.Fini, vu: false))), StringComparison.Ordinal);
+        Assert.NotEqual(Moteur.ResumeJournal(Avec(true, C(Etat.Fini))), Moteur.ResumeJournal(Avec(true, C(Etat.Fini, vu: false))));
+    }
 }

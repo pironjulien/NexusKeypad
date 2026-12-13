@@ -6,6 +6,8 @@ namespace Loupedeck.TrinitePlugin
     using System.Text.Json;
     using System.Text.RegularExpressions;
 
+    public enum IssueQuota { Lu, PortInjoignable, PageAbsente, SansResultat, SettingsIntrouvable, ModelsIntrouvable, Repris, Illisible }
+
     // Quota d'Antigravity lu sur son écran, comme un humain : sa page Settings › Models, par son port de débogage (9227).
     // Aucun appel à son moteur (language_server) : son jeton interne n'est jamais lu ni utilisé (risque pour le compte).
     public static class QuotaAntigravity
@@ -57,6 +59,8 @@ namespace Loupedeck.TrinitePlugin
         // Lit la fenêtre des réglages si elle est déjà ouverte, sans rien toucher ; si l'utilisateur clique ou tape pendant le
         // relevé, le script renonce à tout rangement : la vue est à lui ; de même si le pad ouvre une conversation pendant ce temps (ses clics
         // ne sont pas des événements « de confiance » : il pose window.__nexusRepris). Mêmes gestes que le relevé du relais.
+        // Rend le texte lu, sinon { echec } : « settings » (bouton absent), « models » (page Models introuvable ou sans
+        // quota), « repris » (l'utilisateur a repris la main).
         private const String Actif = """
             (async () => {
               const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -65,9 +69,9 @@ namespace Loupedeck.TrinitePlugin
               const dialogue = () => [...document.querySelectorAll('[role=dialog]')].find(d => [...d.querySelectorAll('button')].some(b => (b.innerText || '').trim() === 'Models'));
               const nom = b => (b.getAttribute('aria-label') || b.innerText || '').trim();
               const deja = dialogue();
-              if (deja) { const t = deja.innerText || ''; return t.includes('Models & Usage') && t.includes('%') ? t : null; }
+              if (deja) { const t = deja.innerText || ''; return t.includes('Models & Usage') && t.includes('%') ? t : { echec: 'models' }; }
               const reglages = [...document.querySelectorAll('button, [role=button]')].find(b => nom(b) === 'Settings');
-              if (!reglages) return null;
+              if (!reglages) return { echec: 'settings' };
               window.__nexusRepris = false;
               let reprisDom = false;
               const repris = e => { if (e.isTrusted) reprisDom = true; };
@@ -85,27 +89,33 @@ namespace Loupedeck.TrinitePlugin
                   onglet.click();
                   for (let i = 0; i < 30 && !lu && !utilisateurVu(); i++) { const t = dialogue()?.innerText; if (t && t.includes('Models & Usage') && t.includes('%')) lu = t; else await pause(150); }
                 }
-                if (utilisateurVu()) return lu;
+                if (utilisateurVu()) return lu ?? { echec: 'repris' };
                 for (let i = 0; i < 4 && location.href !== origine && !utilisateurVu(); i++) { history.back(); await pause(300); }
                 const reste = dialogue();
                 if (!utilisateurVu() && reste && (reste === sien || (reste.innerText || '').includes('Models & Usage')))
                   [...reste.querySelectorAll('button')].find(b => nom(b) === 'Close')?.click();
-                return lu;
+                return lu ?? { echec: utilisateurVu() ? 'repris' : 'models' };
               } finally {
                 evenements.forEach(e => window.removeEventListener(e, repris, true));
               }
             })()
             """;
 
+        // Issue de la dernière lecture active (page ouverte un instant) : rien n'est retenté plus vite pour autant (au plus
+        // un essai par quart d'heure, Antigravity ouvert : Etats). Un port injoignable ne coûte qu'une connexion refusée.
+        public static IssueQuota Derniere { get; private set; } = IssueQuota.Lu;
+
+        private static readonly Object VerrouIssue = new();
+
         // ouvrir : la page peut être ouverte un instant ; sinon seulement lue si l'utilisateur l'a déjà sous les yeux.
         public static Quota? Lire(Boolean ouvrir)
         {
-            var texte = Cdp.Evaluer(Cdp.PortAntigravity, ouvrir ? Actif : Passif, attente: 10);
+            var texte = Cdp.Evaluer(Cdp.PortAntigravity, ouvrir ? Actif : Passif, out var cdp, attente: 10);
             if (texte is not { ValueKind: JsonValueKind.String } t)
             {
                 if (ouvrir)
                 {
-                    PluginLog.Warning("Antigravity : lecture active du quota sans réponse CDP (page ou bouton Settings introuvable)");
+                    Noter(Issue(cdp, texte));
                 }
 
                 return null;
@@ -114,15 +124,74 @@ namespace Loupedeck.TrinitePlugin
             var modele = Cdp.Evaluer(Cdp.PortAntigravity, Js.ModeleAntigravity, attente: 1);
             var nom = modele is { ValueKind: JsonValueKind.String } m ? m.GetString() : null;
             var quota = Analyser(t.GetString(), nom);
-            if (quota is null && ouvrir)
+            if (ouvrir)
             {
-                PluginLog.Warning("Antigravity : texte de la page Models illisible pour le quota");
+                Noter(quota is null ? IssueQuota.Illisible : IssueQuota.Lu);
             }
 
             // Une archive n'a pas de sélecteur : conserver alors la dernière sélection réellement observée.
             // Un nouveau libellé présent mais inconnu efface cette sélection et reprend le maximum historique.
             return nom is null && quota is not null && Garde(out _)?.GroupeSelectionne is String dernier
                 ? Actuel(quota with { GroupeSelectionne = dernier }, DateTime.UtcNow) : quota;
+        }
+
+        // Cause d'une lecture active sans texte : côté CDP (port, page de l'appli, script muet), sinon ce que le script a
+        // rendu (bouton Settings absent, page Models introuvable, relevé repris par l'utilisateur).
+        public static IssueQuota Issue(IssueCdp cdp, JsonElement? reponse) => cdp switch
+        {
+            IssueCdp.PortInjoignable => IssueQuota.PortInjoignable,
+            IssueCdp.PageAbsente => IssueQuota.PageAbsente,
+            IssueCdp.SansResultat => IssueQuota.SansResultat,
+            _ => reponse is { ValueKind: JsonValueKind.Object } r && r.TryGetProperty("echec", out var e) && e.ValueKind == JsonValueKind.String
+                ? e.GetString() switch
+                {
+                    "settings" => IssueQuota.SettingsIntrouvable,
+                    "repris" => IssueQuota.Repris,
+                    _ => IssueQuota.ModelsIntrouvable,
+                }
+                : IssueQuota.ModelsIntrouvable,
+        };
+
+        public static String Message(IssueQuota issue) => issue switch
+        {
+            IssueQuota.Lu => "quota lu",
+            IssueQuota.PortInjoignable => $"port de débogage {Cdp.PortAntigravity} injoignable (Antigravity lancé sans lui)",
+            IssueQuota.PageAbsente => $"page d'Antigravity absente du port {Cdp.PortAntigravity}",
+            IssueQuota.SansResultat => "page d'Antigravity sans réponse au relevé (délai dépassé ou erreur dans la page)",
+            IssueQuota.SettingsIntrouvable => "bouton Settings introuvable dans la page",
+            IssueQuota.ModelsIntrouvable => "page Settings › Models introuvable ou sans quota",
+            IssueQuota.Repris => "relevé interrompu : l'utilisateur a repris la main",
+            _ => "texte de la page Models illisible pour le quota",
+        };
+
+        // Ligne de journal d'un changement d'issue seulement : 25 avertissements identiques en 7 jours, un par quart
+        // d'heure, pour une même cause (13/12) ; un retour à la normale est noté une fois. Null : rien de nouveau.
+        public static String? Signal(IssueQuota avant, IssueQuota apres) => avant == apres ? null
+            : apres == IssueQuota.Lu ? $"Antigravity : lecture active du quota rétablie (avant : {Message(avant)})"
+            : $"Antigravity : lecture active du quota impossible : {Message(apres)}";
+
+        private static void Noter(IssueQuota issue)
+        {
+            String? ligne;
+            lock (VerrouIssue)
+            {
+                ligne = Signal(Derniere, issue);
+                Derniere = issue;
+            }
+
+            if (ligne is null)
+            {
+                return;
+            }
+
+            if (issue == IssueQuota.Lu)
+            {
+                PluginLog.Info(ligne);
+            }
+            else
+            {
+                PluginLog.Warning(ligne);
+            }
         }
 
         // Jauge à l'instant : chaque groupe passé son heure de remise à zéro est à 0 % (sans heure connue : au bout de sa

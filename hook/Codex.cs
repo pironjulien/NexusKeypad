@@ -123,7 +123,7 @@ public static class Codex
                     : ParentProuve(session, transcript) ? "state_not_published" : "unproven_main_session" };
             var fichier = Path.Combine(dossier, session + ".json");
             var temporaire = fichier + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try { File.WriteAllText(temporaire, diagnostic.ToJsonString(), new UTF8Encoding(false)); File.Move(temporaire, fichier, overwrite: true); }
+            try { File.WriteAllText(temporaire, diagnostic.ToJsonString(), new UTF8Encoding(false)); Loupedeck.TrinitePlugin.JournalHook.Remplacer(temporaire, fichier); }
             finally { if (File.Exists(temporaire)) { File.Delete(temporaire); } }
         }
         catch (Exception ex) // le diagnostic ne change jamais le résultat de l'observation
@@ -261,7 +261,7 @@ public static class Codex
             try
             {
                 File.WriteAllText(temporaire, etat.ToJsonString(), new UTF8Encoding(false));
-                File.Move(temporaire, fichier, overwrite: true);
+                Loupedeck.TrinitePlugin.JournalHook.Remplacer(temporaire, fichier);
             }
             finally { if (File.Exists(temporaire)) { File.Delete(temporaire); } }
             return true;

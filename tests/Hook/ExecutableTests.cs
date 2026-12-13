@@ -430,6 +430,27 @@ public sealed class ExecutableTests : IDisposable
         Assert.DoesNotContain(Secret, journal, StringComparison.Ordinal);
     }
 
+    // 06/12: "hook interrompu : UnauthorizedAccessException 0x80070005 - UnauthorizedAccess_IODenied_NoPathName", with no
+    // file named: File.Move gives no path when the state file it replaces is held open without delete sharing (here as a
+    // reader would). The line now names the file the hook was writing, from the profile, never the profile's own path.
+    [Fact]
+    public void Refus_d_ecriture_nomme_le_fichier_vise()
+    {
+        Directory.CreateDirectory(this.Trinite("claude"));
+        var etat = Path.Combine(this.Trinite("claude"), "s1.json");
+        File.WriteAllText(etat, """{"state":"working","at":1,"event":"UserPromptSubmit"}""");
+        using (new FileStream(etat, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            var sortie = this.Etat("claude", "Stop", JsonSerializer.Serialize(new { session_id = "s1", last_assistant_message = Secret }));
+            Assert.Equal("{}", sortie.Stdout.Trim());
+        }
+
+        var journal = File.ReadAllText(this.JournalHook);
+        Assert.Matches(@"\| ERROR \| claude Stop \| hook interrompu : UnauthorizedAccessException 0x80070005 - \w+ \(~\\\.nexus\\trinite\\claude\\s1\.json\)\r?\n", journal);
+        Assert.DoesNotContain(this._d, journal, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(Secret, journal, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Journal_du_hook_borne_par_rotation()
     {

@@ -8,6 +8,10 @@ namespace Loupedeck.TrinitePlugin
     using System.Text.Json;
     using System.Threading;
 
+    // Issue d'une lecture CDP : réponse du script (même null), port de débogage injoignable (appli lancée sans lui, ou
+    // fermée), page de l'appli absente de ses cibles, ou script sans résultat (délai dépassé, erreur dans la page).
+    public enum IssueCdp { Repondu, PortInjoignable, PageAbsente, SansResultat }
+
     // Client minimal du port de débogage de Codex (9223) et d'Antigravity (9227), comme le relais : un Runtime.evaluate.
     public static class Cdp
     {
@@ -23,18 +27,47 @@ namespace Loupedeck.TrinitePlugin
 
         // url : une page précise (sinon la page principale de l'appli).
         // attente : secondes au plus pour la réponse (un script qui ouvre une page et attend son rendu en prend plus).
-        public static JsonElement? Evaluer(Int32 port, String js, String? url = null, Int32 attente = 4)
+        public static JsonElement? Evaluer(Int32 port, String js, String? url = null, Int32 attente = 4) =>
+            Evaluer(port, js, out _, url, attente); // appli fermée ou port muet : null, la touche garde la dernière liste
+
+        // Même lecture, avec ce qui l'a arrêtée : port injoignable, page de l'appli absente, ou script sans résultat.
+        public static JsonElement? Evaluer(Int32 port, String js, out IssueCdp issue, String? url = null, Int32 attente = 4)
         {
+            JsonElement page;
             try
             {
-                using var session = Session.Ouvrir(port, url, attente);
-                return session?.Envoyer("Runtime.evaluate", new { expression = js, returnByValue = true, awaitPromise = true }) is { } r
-                    && r.TryGetProperty("result", out var res) && res.TryGetProperty("value", out var v) ? v.Clone() : null;
+                using var liste = JsonDocument.Parse(Http.GetStringAsync($"http://127.0.0.1:{port}/json/list").GetAwaiter().GetResult());
+                if (SelectionnerPage(liste.RootElement, port, url) is not { } trouvee)
+                {
+                    issue = IssueCdp.PageAbsente;
+                    return null;
+                }
+
+                page = trouvee.Clone();
             }
             catch (Exception)
             {
-                return null; // appli fermée ou port muet : la touche garde la dernière liste
+                issue = IssueCdp.PortInjoignable;
+                return null;
             }
+
+            try
+            {
+                using var session = Session.Connecter(page, attente);
+                if (session.Envoyer("Runtime.evaluate", new { expression = js, returnByValue = true, awaitPromise = true }) is { } r
+                    && r.TryGetProperty("result", out var res) && res.TryGetProperty("value", out var v))
+                {
+                    issue = IssueCdp.Repondu;
+                    return v.Clone();
+                }
+            }
+            catch (Exception)
+            {
+                // liaison refusée, délai dépassé : comme un script sans résultat
+            }
+
+            issue = IssueCdp.SansResultat;
+            return null;
         }
 
         // Clic de souris « de confiance » (Input.dispatchMouseEvent) au point (x, y) de la page principale, appli devant ou
@@ -132,11 +165,11 @@ namespace Loupedeck.TrinitePlugin
             public static Session? Ouvrir(Int32 port, String? url, Int32 attente)
             {
                 using var liste = JsonDocument.Parse(Http.GetStringAsync($"http://127.0.0.1:{port}/json/list").GetAwaiter().GetResult());
-                if (SelectionnerPage(liste.RootElement, port, url) is not { } page)
-                {
-                    return null;
-                }
+                return SelectionnerPage(liste.RootElement, port, url) is { } page ? Connecter(page, attente) : null;
+            }
 
+            public static Session Connecter(JsonElement page, Int32 attente)
+            {
                 var session = new Session(attente);
                 try
                 {

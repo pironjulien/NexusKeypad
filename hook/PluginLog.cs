@@ -50,13 +50,40 @@ namespace Loupedeck.TrinitePlugin
         // retour à la ligne (ce qui suit peut être un chemin ou un texte venu d'ailleurs), 80 caractères au plus. Compilé
         // sans ses textes (UseSystemResourceKeys), l'exécutable donne pour message « Clé, argument… » : la clé seule reste,
         // jamais l'argument (un caractère de l'entrée JSON, un chemin).
+        // Fichier visé, posé par Remplacer : File.Move rend un refus d'accès sans chemin (« NoPathName », 06/12).
+        public const String CleChemin = "NexusKeypad.Chemin";
+
         public static String Cause(Exception ex)
         {
             var message = ex.Message;
             var fin = message.IndexOfAny(['"', '\'', ':', ',', '(', '[', '{', '\\', '/', '\r', '\n']);
             message = (fin < 0 ? message : message[..fin]).Trim();
             message = message.Length > 80 ? message[..80] : message;
-            return $"{ex.GetType().Name} 0x{ex.HResult:X8}" + (message.Length > 0 ? " - " + message : "");
+            return $"{ex.GetType().Name} 0x{ex.HResult:X8}" + (message.Length > 0 ? " - " + message : "")
+                + (ex.Data[CleChemin] is String chemin ? $" ({Lieu(chemin)})" : "");
+        }
+
+        // Chemin que le hook a lui-même composé (dossiers fixes, session réduite à lettres, chiffres, « - » et « _ ») :
+        // écrit depuis le profil (« ~\.nexus\trinite\claude\s1.json »), sans le nom du compte Windows.
+        public static String Lieu(String chemin)
+        {
+            var profil = Environment.GetEnvironmentVariable("USERPROFILE");
+            return !String.IsNullOrEmpty(profil) && chemin.StartsWith(Path.TrimEndingDirectorySeparator(profil) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                ? "~" + chemin[Path.TrimEndingDirectorySeparator(profil).Length..] : chemin;
+        }
+
+        // Remplace cible par source (écriture atomique) ; un échec garde le chemin de la cible pour le journal (Cause).
+        public static void Remplacer(String source, String cible)
+        {
+            try
+            {
+                File.Move(source, cible, overwrite: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ex.Data[CleChemin] = cible;
+                throw;
+            }
         }
 
         // Garde lettres, chiffres, « - » et « _ », 40 caractères au plus.

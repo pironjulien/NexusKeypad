@@ -394,4 +394,95 @@ public sealed class QuotaTests
         Assert.True(File.ReadAllText(prive).Replace("\r\n", "\n") == File.ReadAllText(publique).Replace("\r\n", "\n"),
             @"NexusClaude\plugins\nexus-keypad\hooks\quota.ts differs from claude-quota\nexuskeypad-quota\hooks\register.ts: copy it again.");
     }
+
+    // 13/12: 25 identical warnings in 7 days, "lecture active du quota sans réponse CDP (page ou bouton Settings
+    // introuvable)", one per quarter of an hour, mixing a debugging port that does not answer with a page that has no
+    // Settings. Each cause is now told apart, on fake local servers only (never Antigravity's port 9227).
+    [Fact]
+    public void Lecture_CDP_distingue_port_injoignable_page_absente_et_script_muet()
+    {
+        var libre = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        libre.Start();
+        var portFerme = ((System.Net.IPEndPoint)libre.LocalEndpoint).Port;
+        libre.Stop();
+        Assert.Null(Cdp.Evaluer(portFerme, "1", out var issue, attente: 1));
+        Assert.Equal(IssueCdp.PortInjoignable, issue);
+
+        // A debugging port whose only targets are external web tabs: no Antigravity page to read.
+        Assert.Null(Servir("""[{"type":"page","url":"https://example.com/","webSocketDebuggerUrl":"ws://127.0.0.1:1/x"}]""",
+            port => Cdp.Evaluer(port, "1", out issue, attente: 1)));
+        Assert.Equal(IssueCdp.PageAbsente, issue);
+
+        // Its page is listed, but its socket does not answer.
+        Assert.Null(Servir($$"""[{"type":"page","url":"app://-/index.html","title":"Antigravity","webSocketDebuggerUrl":"ws://127.0.0.1:{{portFerme}}/x"}]""",
+            port => Cdp.Evaluer(port, "1", out issue, attente: 1)));
+        Assert.Equal(IssueCdp.SansResultat, issue);
+    }
+
+    // Serves one answer to /json/list on a free local port while lire runs.
+    private static T Servir<T>(String liste, Func<Int32, T> lire)
+    {
+        var serveur = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        serveur.Start();
+        try
+        {
+            var reponse = Task.Run(async () =>
+            {
+                using var client = await serveur.AcceptTcpClientAsync();
+                using var flux = client.GetStream();
+                var tampon = new Byte[4096];
+                _ = await flux.ReadAsync(tampon);
+                var corps = System.Text.Encoding.UTF8.GetBytes(liste);
+                await flux.WriteAsync(System.Text.Encoding.ASCII.GetBytes(
+                    $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {corps.Length}\r\nConnection: close\r\n\r\n"));
+                await flux.WriteAsync(corps);
+            });
+            var resultat = lire(((System.Net.IPEndPoint)serveur.LocalEndpoint).Port);
+            reponse.Wait(TimeSpan.FromSeconds(5));
+            return resultat;
+        }
+        finally
+        {
+            serveur.Stop();
+        }
+    }
+
+    [Fact]
+    public void Issue_du_releve_actif_nomme_sa_cause_et_n_est_notee_qu_a_son_changement()
+    {
+        JsonElement Echec(String cause) => JsonElement.Parse($$"""{"echec":"{{cause}}"}""");
+        Assert.Equal(IssueQuota.PortInjoignable, QuotaAntigravity.Issue(IssueCdp.PortInjoignable, null));
+        Assert.Equal(IssueQuota.PageAbsente, QuotaAntigravity.Issue(IssueCdp.PageAbsente, null));
+        Assert.Equal(IssueQuota.SansResultat, QuotaAntigravity.Issue(IssueCdp.SansResultat, null));
+        Assert.Equal(IssueQuota.SettingsIntrouvable, QuotaAntigravity.Issue(IssueCdp.Repondu, Echec("settings")));
+        Assert.Equal(IssueQuota.ModelsIntrouvable, QuotaAntigravity.Issue(IssueCdp.Repondu, Echec("models")));
+        Assert.Equal(IssueQuota.Repris, QuotaAntigravity.Issue(IssueCdp.Repondu, Echec("repris")));
+        Assert.Equal(IssueQuota.ModelsIntrouvable, QuotaAntigravity.Issue(IssueCdp.Repondu, JsonElement.Parse("null")));
+
+        // Every cause has its own words; the port and the page are never mixed in one message.
+        var messages = Enum.GetValues<IssueQuota>().Select(QuotaAntigravity.Message).ToArray();
+        Assert.Equal(messages.Length, messages.Distinct().Count());
+        Assert.Contains("9227", QuotaAntigravity.Message(IssueQuota.PortInjoignable), StringComparison.Ordinal);
+        Assert.DoesNotContain("Settings", QuotaAntigravity.Message(IssueQuota.PortInjoignable), StringComparison.Ordinal);
+        Assert.DoesNotContain("port", QuotaAntigravity.Message(IssueQuota.SettingsIntrouvable), StringComparison.Ordinal);
+
+        // One line when the cause changes, none while it stays, one when the reading works again.
+        Assert.Null(QuotaAntigravity.Signal(IssueQuota.PortInjoignable, IssueQuota.PortInjoignable));
+        Assert.Null(QuotaAntigravity.Signal(IssueQuota.Lu, IssueQuota.Lu));
+        Assert.Contains("impossible : port de débogage 9227", QuotaAntigravity.Signal(IssueQuota.Lu, IssueQuota.PortInjoignable), StringComparison.Ordinal);
+        Assert.Contains("bouton Settings", QuotaAntigravity.Signal(IssueQuota.PortInjoignable, IssueQuota.SettingsIntrouvable), StringComparison.Ordinal);
+        Assert.Contains("rétablie", QuotaAntigravity.Signal(IssueQuota.SettingsIntrouvable, IssueQuota.Lu), StringComparison.Ordinal);
+    }
+
+    // The active script names its failure instead of a bare null (what the reading above maps).
+    [Fact]
+    public void Script_actif_rend_la_cause_de_son_echec()
+    {
+        var actif = typeof(QuotaAntigravity).GetField("Actif", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null) as String;
+        Assert.NotNull(actif);
+        Assert.Contains("if (!reglages) return { echec: 'settings' };", actif, StringComparison.Ordinal);
+        Assert.DoesNotContain("return null", actif, StringComparison.Ordinal);
+        Assert.Contains("echec: 'repris'", actif, StringComparison.Ordinal);
+        Assert.Contains("echec: 'models'", actif, StringComparison.Ordinal);
+    }
 }

@@ -135,7 +135,7 @@ public static class Program
             try
             {
                 File.WriteAllText(temporaire, diagnostic.ToJsonString(), new UTF8Encoding(false));
-                File.Move(temporaire, fichier, overwrite: true);
+                Loupedeck.TrinitePlugin.JournalHook.Remplacer(temporaire, fichier);
             }
             finally
             {
@@ -828,7 +828,7 @@ public static class Program
 
             var temporaire = Path.Combine(dossier, $"{session}.{Environment.ProcessId}.tmp");
             File.WriteAllText(temporaire, contenu.ToJsonString(), new UTF8Encoding(false));
-            File.Move(temporaire, fichier, overwrite: true);
+            Loupedeck.TrinitePlugin.JournalHook.Remplacer(temporaire, fichier);
             raison = "state_written";
             // Le son suit la même activation et le même verrou que l'état, une seule fois par fin de tour.
             // Un PreInvocation/outil du tour suivant réarme naturellement le son. Ne jamais annoncer une annulation

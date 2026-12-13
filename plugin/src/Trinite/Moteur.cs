@@ -217,7 +217,8 @@ namespace Loupedeck.TrinitePlugin
         public String ReleverAntigravity()
         {
             var q = this._observateur.ReleverAntigravity();
-            return q is null ? "rien lu (fenêtre d'Antigravity fermée, ou autre dialogue ouvert)" : $"5 h {q.Cinq * 100:0} % utilisés, semaine {q.Semaine * 100:0} % utilisés";
+            return q is null ? "rien lu (" + (QuotaAntigravity.Derniere == IssueQuota.Lu ? "interface occupée par un geste"
+                : QuotaAntigravity.Message(QuotaAntigravity.Derniere)) + ")" : $"5 h {q.Cinq * 100:0} % utilisés, semaine {q.Semaine * 100:0} % utilisés";
         }
 #endif
 
@@ -723,11 +724,22 @@ namespace Loupedeck.TrinitePlugin
         }
 
 #if !POSTE
-        // Ligne « conversations » du journal : les états, et les quotas par tranche (< 50 %, ≥ 50, ≥ 80, ≥ 95 %, plein). Écrite
-        // à chaque point de quota, elle faisait les trois quarts du journal (27/11) ; le détail reste dans Resume (pilote).
+        // Ligne « conversations » du journal : les changements utiles seulement, appli ouverte ou fermée, ce qui appelle
+        // l'utilisateur (attente, fin, autorisation, erreur, limite, alerte) et les quotas par tranche (< 50 %, ≥ 50, ≥ 80,
+        // ≥ 95 %, plein). Écrite à chaque point de quota, elle faisait les trois quarts du journal (27/11) ; puis à chaque
+        // passage entre repos, travail et fond, et à chaque conversation ouverte ou fermée : 950 lignes en 7 jours (13/12).
+        // Ces trois états sont notés « ouvert » ; le détail reste dans Resume (pilote) et le journal des hooks.
         internal static String ResumeJournal(Instantane instantane) => String.Join(" | ", Enumerable.Range(0, 3).Select(i =>
-            $"{Observateur.Agents[i]} {instantane.Ouvertes[i]} conv. : {(!instantane.Ouverte[i] ? "Fermé" : instantane.Premiere(i)?.Etat.ToString() ?? "—")}{(instantane.Alerte(i) is not null ? "·alerte" : "")}" +
+            $"{Observateur.Agents[i]} : {EtatJournal(instantane, i)}{(instantane.Alerte(i) is not null ? "·alerte" : "")}" +
             $" ; quota 5 h {Tranche(instantane.Quotas[i]?.Cinq)} semaine {Tranche(instantane.Quotas[i]?.Semaine)}"));
+
+        private static String EtatJournal(Instantane instantane, Int32 i) => !instantane.Ouverte[i] ? "Fermé"
+            : instantane.Premiere(i)?.Etat switch
+            {
+                null => "—",
+                Etat.Repos or Etat.Travaille or Etat.EnFond => "ouvert",
+                Etat etat => etat.ToString(),
+            };
 
         private static String Tranche(Double? part) => part switch
         {
