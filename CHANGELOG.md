@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-14
+
+### Fixed
+- Antigravity: the quota key opens the *View Usage* submenu again. Antigravity exposes it to Windows UI Automation without acting on it, so the keypad presses the right arrow on it, as you would, only while Antigravity is still in front.
+- The AI hooks no longer lose a state when another program reads the state file at the very moment it is replaced (antivirus, indexing): the replacement is retried for up to 300 ms before the failure is logged.
+
 ## [1.11.0] - 2026-12-14
 
 ### Changed

@@ -669,9 +669,11 @@ namespace Loupedeck.TrinitePlugin
             catch (Exception) { return false; }
         }
 
-        // Détail des quotas : menu des modèles ouvert, puis son entrée « View Usage » (un sous-menu), comme à la main ;
-        // laissé ouvert pour l'utilisateur. Vrai si l'entrée a été ouverte.
-        public static Boolean UsageAntigravity()
+        // Détail des quotas : menu des modèles ouvert, puis son sous-menu « View Usage », laissé ouvert pour l'utilisateur.
+        // Chromium expose le motif Expand de l'entrée sans l'exécuter (relevé sur Antigravity 2.40, 14/12) : l'entrée a
+        // alors le focus clavier et flecheDroite, la flèche droite d'un humain dans un menu, l'ouvre (appli devant).
+        // Vrai si le sous-menu est relu ouvert.
+        public static Boolean UsageAntigravity(Func<Boolean> flecheDroite)
         {
             try
             {
@@ -679,30 +681,16 @@ namespace Loupedeck.TrinitePlugin
                 var uia = Nouveau();
                 var condition = uia.CreateAndCondition(uia.CreatePropertyCondition(TypePropriete, 50011), // UIA_MenuItemControlTypeId
                     uia.CreatePropertyCondition(NomPropriete, "View Usage"));
-                for (var i = 0; i < 20; i++)
-                {
-                    if (Fenetres(ProcessusAgy).Select(f => uia.ElementFromHandle(f)?.FindFirst(TreeScopeDescendants, condition))
-                        .FirstOrDefault(e => e is not null) is { } entree)
-                    {
-                        if (entree.GetCurrentPattern(MotifDeplier) is IUIAutomationExpandCollapsePattern sous)
-                        {
-                            sous.Expand();
-                            return true;
-                        }
-
-                        if (entree.GetCurrentPattern(MotifInvoke) is IUIAutomationInvokePattern appui)
-                        {
-                            appui.Invoke();
-                            return true;
-                        }
-
-                        return false;
-                    }
-
-                    System.Threading.Thread.Sleep(100);
-                }
-
-                return false;
+                IUIAutomationElement? Entree() => Fenetres(ProcessusAgy).Select(f => uia.ElementFromHandle(f)?.FindFirst(TreeScopeDescendants, condition))
+                    .FirstOrDefault(e => e is not null);
+                Boolean? Ouvert() => Entree()?.GetCurrentPattern(MotifDeplier) is IUIAutomationExpandCollapsePattern sous
+                    && sous.CurrentExpandCollapseState is 0 or 1 ? sous.CurrentExpandCollapseState == 1 : null;
+                if (!ConfirmerEtat(() => Entree() is not null, true, 2000)) { return false; }
+                if (Entree() is not { } entree || entree.GetCurrentPattern(MotifDeplier) is not IUIAutomationExpandCollapsePattern motif) { return false; }
+                if (GestePuisEtat(motif.Expand, Ouvert, true, 600)) { return true; }
+                entree.SetFocus();
+                return ConfirmerEtat(() => Entree()?.GetCurrentPropertyValue(FocusClavier) is true, true, 600)
+                    && flecheDroite() && ConfirmerEtat(Ouvert, true);
             }
             catch (Exception) { return false; }
         }

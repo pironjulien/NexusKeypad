@@ -73,16 +73,29 @@ namespace Loupedeck.TrinitePlugin
         }
 
         // Remplace cible par source (écriture atomique) ; un échec garde le chemin de la cible pour le journal (Cause).
-        public static void Remplacer(String source, String cible)
+        // Un lecteur qui ouvre la cible sans partage de suppression (antivirus, indexation, un outil qui la lit d'un coup)
+        // fait refuser le remplacement par Windows le temps de sa lecture : un état perdu le 06/12 et le 14/12. Ce refus
+        // passager est réessayé, borné (10 essais, 300 ms au plus) ; au-delà, l'échec part au journal avec son chemin.
+        public const Int32 EssaisRemplacer = 10;
+
+        public static void Remplacer(String source, String cible, Action<Int32>? pause = null)
         {
-            try
+            for (var essai = 1; ; essai++)
             {
-                File.Move(source, cible, overwrite: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                ex.Data[CleChemin] = cible;
-                throw;
+                try
+                {
+                    File.Move(source, cible, overwrite: true);
+                    return;
+                }
+                catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && essai < EssaisRemplacer && File.Exists(source))
+                {
+                    (pause ?? System.Threading.Thread.Sleep)(essai * 5);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    ex.Data[CleChemin] = cible;
+                    throw;
+                }
             }
         }
 

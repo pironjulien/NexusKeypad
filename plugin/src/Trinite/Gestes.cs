@@ -169,7 +169,13 @@ namespace Loupedeck.TrinitePlugin
             AttendreClaude();
             var probleme = agent == 0
                 ? Uia.OuvrirUtilisationClaude() ? null : "bouton « Utilisation » de Claude introuvable"
-                : Uia.UsageAntigravity() ? null : "menu des modèles ou entrée « View Usage » d'Antigravity introuvable";
+                : Uia.UsageAntigravity(() =>
+                {
+                    // La flèche ne part que dans Antigravity, encore devant (jamais dans l'appli où l'utilisateur est passé).
+                    if (Uia.FenetrePrincipale(Observateur.Processus[2]) is var f && (f == IntPtr.Zero || GetForegroundWindow() != f)) { return false; }
+                    Touches(VK_RIGHT);
+                    return true;
+                }) ? null : "sous-menu « View Usage » d'Antigravity non ouvert";
             if (probleme is not null)
             {
                 PluginLog.Warning($"Utilisation : {probleme}");
@@ -1027,6 +1033,7 @@ namespace Loupedeck.TrinitePlugin
         private const Byte VK_LWIN = 0x5B;
         private const Byte VK_F24 = 0x87;
         private const Byte VK_ESCAPE = 0x1B;
+        private const Byte VK_RIGHT = 0x27;
         private const Byte VK_RETURN = 0x0D;
         private const Byte VK_CONTROL = 0x11;
         private const Byte VK_MENU = 0x12; // Alt
