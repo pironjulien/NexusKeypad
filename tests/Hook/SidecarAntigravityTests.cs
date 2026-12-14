@@ -103,4 +103,40 @@ public sealed class SidecarAntigravityTests : IDisposable
             CancellationToken.None, tours: 3);
         Assert.False(File.Exists(Path.Combine(SidecarAntigravity.Dossier(this._racine), "antigravity-conversations.json")));
     }
+
+    // 14/12 : le sidecar tenait le hook commun, toute mise à jour était remise et la connexion de Codex échouait. Le
+    // programme en cours est mis de côté, le nouveau prend sa place et le sidecar s'arrête pour être relancé dessus.
+    [Fact]
+    public void Programme_en_cours_remplace_puis_sidecar_arrete()
+    {
+        var programme = Path.Combine(this._racine, "programme.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), programme);
+        var nouveau = Path.Combine(this._racine, "nouveau.exe");
+        File.WriteAllBytes(nouveau, [1, 2, 3]);
+        using var enCours = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(programme, "-n 30 127.0.0.1")
+            { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+        try
+        {
+            var remplace = SidecarAntigravity.Remplace(programme)!;
+            Assert.False(remplace());
+            Assert.ThrowsAny<Exception>(() => File.Copy(nouveau, programme, overwrite: true)); // la cause du 14/12
+            Loupedeck.TrinitePlugin.Connecteurs.RemplacerFichier(nouveau, programme, copier: true);
+            Assert.Equal([1, 2, 3], File.ReadAllBytes(programme));
+            Assert.Single(Directory.EnumerateFiles(this._racine, "programme.exe.nexuskeypad-*.old"));
+            Assert.True(remplace());
+
+            var appels = 0;
+            SidecarAntigravity.Boucle(this._racine, (_, _, _) => { appels++; return []; }, _ => { }, () => Maintenant, CancellationToken.None,
+                tours: 3, remplace: remplace);
+            Assert.Equal(0, appels);
+        }
+        finally
+        {
+            enCours.Kill();
+            enCours.WaitForExit();
+        }
+
+        Loupedeck.TrinitePlugin.Connecteurs.NettoyerAnciens(this._racine);
+        Assert.Empty(Directory.EnumerateFiles(this._racine, "*.old"));
+    }
 }

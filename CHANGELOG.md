@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.11.2] - 2026-12-14
+
+### Fixed
+- Pressing an AI's character no longer ends with "NexusKeypad setup did not finish" while Antigravity is open. Antigravity's sidecar keeps the shared NexusKeypad program running, so it could not be overwritten: updates of that program were postponed and setting up a connection (Codex after an update) was rolled back. The running program is now set aside and the new one takes its place; the sidecar notices, stops, and Antigravity starts it again on the new one. The old copy is removed the next time the keypad loads.
+
 ## [1.11.1] - 2026-12-14
 
 ### Fixed

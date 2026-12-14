@@ -38,7 +38,7 @@ namespace Loupedeck.TrinitePlugin
     {
         public const String Nom = "nexus-keypad";
         // The product's version: the connector folder is also NexusSystem's catalog plugin, pinned at the release tag.
-        public const String Version = "1.11.1";
+        public const String Version = "1.11.2";
         private const String ProgrammeHook = "__NEXUS_KEYPAD_HOOK__";
         private static readonly String[] Agents = ["claude", "codex", "antigravity"];
         private static readonly Object Verrou = new();
@@ -770,6 +770,43 @@ namespace Loupedeck.TrinitePlugin
                 ? court : throw new IOException("Le chemin du programme Antigravity n’a pas de forme prise en charge.");
         }
 
+        // Un programme en cours ne s'écrase pas : le sidecar d'Antigravity tient le hook commun tant qu'Antigravity tourne
+        // (14/12 : chaque mise à jour du hook remise, puis la connexion de Codex annulée). Windows permet de le renommer :
+        // l'ancien est mis de côté (supprimé au chargement suivant du plugin) et le nouveau prend sa place ; le sidecar voit
+        // son programme changé, s'arrête, et Antigravity le relance sur le nouveau.
+        public static void RemplacerFichier(String source, String cible, Boolean copier)
+        {
+            try
+            {
+                if (copier) { File.Copy(source, cible, overwrite: true); } else { File.Move(source, cible, overwrite: true); }
+                return;
+            }
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && File.Exists(cible)) { }
+
+            var cote = cible + ".nexuskeypad-" + Guid.NewGuid().ToString("N") + ".old";
+            File.Move(cible, cote);
+            try
+            {
+                if (copier) { File.Copy(source, cible); } else { File.Move(source, cible); }
+            }
+            catch (Exception)
+            {
+                File.Move(cote, cible);
+                throw;
+            }
+        }
+
+        // Anciens programmes mis de côté par RemplacerFichier : supprimés dès qu'aucun processus ne les tient plus.
+        public static void NettoyerAnciens(String dossier)
+        {
+            if (!Directory.Exists(dossier)) { return; }
+            foreach (var ancien in Directory.EnumerateFiles(dossier, "*.nexuskeypad-*.old"))
+            {
+                try { File.Delete(ancien); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // encore en cours : au prochain chargement
+            }
+        }
+
         private static Boolean Autorise(String chemin)
         {
             var complet = Path.GetFullPath(chemin);
@@ -824,7 +861,7 @@ namespace Loupedeck.TrinitePlugin
                 SansLien(chemin);
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(chemin)) ?? throw new IOException("Chemin sans dossier parent."));
                 var temporaire = chemin + ".nexuskeypad-" + Guid.NewGuid().ToString("N") + ".tmp";
-                try { File.WriteAllBytes(temporaire, contenu); File.Move(temporaire, chemin, overwrite: true); }
+                try { File.WriteAllBytes(temporaire, contenu); RemplacerFichier(temporaire, chemin, copier: false); }
                 finally { if (File.Exists(temporaire)) { File.Delete(temporaire); } }
             }
 

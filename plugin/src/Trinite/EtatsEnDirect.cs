@@ -270,6 +270,7 @@ namespace Loupedeck.TrinitePlugin
             {
                 try
                 {
+                    Connecteurs.NettoyerAnciens(DossierHook);
                     if (File.Exists(Exe))
                     {
                         Copier(exePaquet);
@@ -494,9 +495,9 @@ namespace Loupedeck.TrinitePlugin
             CreerParent(exe);
             try
             {
-                File.Copy(exePaquet, exe, overwrite: true);
+                Connecteurs.RemplacerFichier(exePaquet, exe, copier: true);
             }
-            catch (IOException ex) when (File.Exists(exe))
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && File.Exists(exe))
             {
                 PluginLog.Warning(ex, "hook en cours d'usage : copie remise au prochain chargement");
             }

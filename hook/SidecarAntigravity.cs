@@ -55,14 +55,32 @@ public static class SidecarAntigravity
             return JsonNode.Parse(flux) as JsonObject;
         }
 
-        Boucle(racine, Appeler, Thread.Sleep, () => DateTime.UtcNow, CancellationToken.None);
+        Boucle(racine, Appeler, Thread.Sleep, () => DateTime.UtcNow, CancellationToken.None, remplace: Remplace(Environment.ProcessPath));
         return 0;
     }
 
+    // Vrai quand une mise à jour du pad a mis un nouveau programme à la place de celui qui tourne (l'ancien, renommé à
+    // côté, reste chargé) : le sidecar s'arrête alors pour qu'Antigravity le relance sur le nouveau (restart_policy always).
+    public static Func<bool>? Remplace(string? programme)
+    {
+        if (string.IsNullOrEmpty(programme) || !File.Exists(programme))
+        {
+            return null;
+        }
+
+        var date = File.GetLastWriteTimeUtc(programme);
+        var taille = new FileInfo(programme).Length;
+        return () =>
+        {
+            var info = new FileInfo(programme);
+            return info.Exists && (info.LastWriteTimeUtc != date || info.Length != taille);
+        };
+    }
+
     // Boucle sans fin (Antigravity arrête son sidecar) ; injectable pour les tests. Chaque échec est noté une fois par
-    // cause, puis à son rétablissement.
+    // cause, puis à son rétablissement. S'arrête si son programme a été remplacé.
     public static void Boucle(string racine, Func<string, string, JsonObject, JsonObject?> appeler, Action<TimeSpan> pause,
-        Func<DateTime> maintenant, CancellationToken arret, int? tours = null)
+        Func<DateTime> maintenant, CancellationToken arret, int? tours = null, Func<bool>? remplace = null)
     {
         var dossier = Dossier(racine);
         Directory.CreateDirectory(dossier);
@@ -70,6 +88,12 @@ public static class SidecarAntigravity
         string? erreurConversations = null, erreurQuota = null;
         for (var n = 0; !arret.IsCancellationRequested && (tours is null || n < tours); n++)
         {
+            if (remplace?.Invoke() == true)
+            {
+                Loupedeck.TrinitePlugin.JournalHook.Ecrire("INFO", "sidecar : programme mis à jour, relancé par Antigravity");
+                return;
+            }
+
             erreurConversations = Essayer("conversations", erreurConversations, () =>
             {
                 var reponse = appeler("product.v1.ConversationService", "ListConversations", new JsonObject { ["pageSize"] = 50 });
