@@ -7,7 +7,7 @@
 #   outils\pad.ps1 etat                 -> summary of the last reading
 #   outils\pad.ps1 cadence [1-60]       -> animation rate (images per second) for a bench, and images sent so far
 #   outils\pad.ps1 snapshot             -> dated JSON cache, without titles or any extra UI reading
-#   outils\pad.ps1 --reel releve        -> forced reading of Antigravity's quota (its Settings > Models page)
+#   outils\pad.ps1 --reel releve        -> forced reading of Antigravity's quota (asked of its NexusKeypad sidecar)
 #   outils\pad.ps1 etats-en-direct      -> the "Live states" action's question (set or remove the hooks)
 #
 # Guard (25/10): a press or a reading acts on the real pad and the real apps: only with --reel, on the user's consent.

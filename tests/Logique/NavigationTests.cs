@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using Loupedeck.TrinitePlugin;
 using static NexusKeypad.Tests.Commun;
 
@@ -48,11 +46,4 @@ public sealed class NavigationTests
     public void Lectures_lentes_comptees_dans_le_delai() =>
         Vrai(!this.Executer(() => { this._temps += 1000; return null; }) && this._gestes == 0 && this._temps <= 6000,
             "Lectures lentes : durée réelle incluse dans le délai.");
-
-    [Fact]
-    public void ID_encode_en_chaine_JSON()
-    {
-        var idEncode = Regex.Match(Js.OuvrirAntigravity("an\"id", true), "const id = (\"(?:\\\\.|[^\"])*\");").Groups[1].Value;
-        Vrai(JsonSerializer.Deserialize<String>(idEncode) == "an\"id", "ID encodé comme une chaîne JSON, sans injection.");
-    }
 }

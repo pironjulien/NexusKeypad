@@ -12,10 +12,10 @@ namespace Loupedeck.TrinitePlugin
     using System.Text.Json;
     using System.Text.RegularExpressions;
 
-    // Antigravity : barre latérale lue par son port, état des hooks.
+    // Antigravity : conversations par son API officielle (sidecar du connecteur), état des hooks.
     public sealed partial class Observateur
     {
-        // Antigravity : lignes de sa barre latérale (port 9227) + état des hooks par conversation. Les chats du relais
+        // Antigravity : ses conversations (API officielle, publiée par le sidecar) + état des hooks par conversation. Les chats du relais
         // sont aussi connus par le relais lui-même (topics/<sujet>/agy.json) : la barre ne les montre plus quand sa
         // section Projects est repliée (24/10), ils restent vus tant qu'ils travaillent ou attendent.
         private IEnumerable<Conversation> Antigravity()
@@ -46,7 +46,7 @@ namespace Loupedeck.TrinitePlugin
                 }
             }
 
-            // Barre latérale illisible (Antigravity lancé sans son port) : les conversations connues par leurs hooks
+            // Liste illisible (sidecar arrêté ou désactivé) : les conversations connues par leurs hooks
             // depuis moins de 12 h restent suivies (travail, question, fin), titre de sa note. Avec la barre, elle seule
             // fait foi : une conversation supprimée n'y revient pas.
             if (!this._barreAgyLue)
@@ -125,13 +125,13 @@ namespace Loupedeck.TrinitePlugin
         }
 
         // Dernière vue de la conversation notée par Antigravity lui-même (annotations/<id>.pbtxt, last_user_view_time) :
-        // vue même quand il est lancé sans son port 9227 (raccourci Windows), où le pad ne voit pas la sélection (05/11).
+        // vue aussi quand UI Automation ne lit pas la sélection (fenêtre fermée dans la zone de notification).
         private static String AnnotationsAgy => Path.Combine(Maison, ".gemini", "antigravity", "annotations");
 
         private static String ConversationsAgy => Path.Combine(Maison, ".gemini", "antigravity", "conversations");
 
         // Une conversation supprimée dans Antigravity perd ses fiches (.db, .pb, .pbtxt), mais garde son fichier de hook :
-        // sans barre latérale (port 9227 muet), elle ne doit pas revenir en « Fini·alerte » pendant 12 h (02/12).
+        // sans liste du sidecar, elle ne doit pas revenir en « Fini·alerte » pendant 12 h (02/12).
         internal static Boolean ConversationAntigravityPresente(String id, String dossierConversations, String dossierAnnotations) =>
             (!Directory.Exists(dossierConversations) && !Directory.Exists(dossierAnnotations))
             || File.Exists(Path.Combine(dossierConversations, id + ".db"))
@@ -255,78 +255,81 @@ namespace Loupedeck.TrinitePlugin
 
         private void LireCdpSeul()
         {
-            // Lignes de sa barre latérale, et la conversation affichée par son adresse (/c/<id>) : la barre peut être masquée,
-            // les lignes absentes ; la liste d'avant est alors gardée, la sélection vient de l'adresse.
-            var agy = Connecteurs.EvenementsActifs("antigravity") ? Cdp.Evaluer(Cdp.PortAntigravity, "({ lignes: [...document.querySelectorAll('[data-testid=conversation-row-sidebar]')].map(r => [r.getAttribute('data-cascade-id'), r.innerText, r.getAttribute('data-selected') === 'true']), affichee: (location.pathname.match(/^\\/c\\/([0-9a-f-]+)/) || [])[1] || null, modele: " + Js.ModeleAntigravity + " })") : null;
-            if (agy is { ValueKind: JsonValueKind.Object } page)
+            // Antigravity : ses conversations par l'API officielle (publication du sidecar), la vue affichée et le modèle
+            // choisi par UI Automation, sans son port de débogage (comme Relay : ses interfaces prévues seulement).
+            var lignes = Connecteurs.EvenementsActifs("antigravity") ? LignesAgy(LireTexte(Lanceurs.FichierConversationsAgy), DateTime.UtcNow) : null;
+            if (lignes is not null)
             {
-                // A row without its conversation id cannot be opened: left out.
-                static (String Id, String Titre, DateTime Activite, Boolean Selection)? Ligne(JsonElement l)
-                {
-                    if (l[0].GetString() is not { } id)
-                    {
-                        return null;
-                    }
-
-                    var morceaux = (l[1].GetString() ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                    return (id, morceaux.FirstOrDefault() ?? "Antigravity", AgeAffiche(morceaux.Skip(1).FirstOrDefault()), l[2].GetBoolean());
-                }
-
-                var lignes = page.GetProperty("lignes").EnumerateArray().Select(Ligne)
-                    .OfType<(String Id, String Titre, DateTime Activite, Boolean Selection)>().ToList();
-                var affichee = page.GetProperty("affichee").ValueKind == JsonValueKind.String ? page.GetProperty("affichee").GetString() : null;
-                if (lignes.Count > 0 || affichee is null)
-                {
-                    this._lignesAgy = lignes;
-                }
-
-                this._selectionAgy = lignes.Where(l => l.Selection).Select(l => (String?)l.Id).FirstOrDefault() ?? affichee;
-                if (page.TryGetProperty("modele", out var modele) && modele.ValueKind == JsonValueKind.String && this._quotas[2] is { } quota)
-                {
-                    var famille = QuotaAntigravity.FamilleModele(modele.GetString());
-                    if (quota.GroupeSelectionne != famille)
-                    {
-                        var choisi = QuotaAntigravity.Actuel(quota with { GroupeSelectionne = famille }, this._quotaAgyLu);
-                        this._quotas[2] = choisi;
-                        // Choisir un modèle ne rafraîchit pas les données de consommation : garder leur vraie date.
-                        QuotaAntigravity.Garder(choisi, this._quotaAgyLu);
-                        if (QuotaAntigravity.Garde(out var date) is { } partagee)
-                        {
-                            this._quotas[2] = partagee;
-                            this._quotaAgyLu = date;
-                        }
-                    }
-                }
-            }
-            else
-            {
-                this._selectionAgy = null; // port muet : sélection inconnue, pas l'ancienne
+                this._lignesAgy = lignes;
             }
 
-            this._barreAgyLue = agy is { ValueKind: JsonValueKind.Object };
+            this._barreAgyLue = lignes is not null;
+            var agyOuvert = Connecteurs.EvenementsActifs("antigravity") && Uia.FenetrePrincipale(Processus[2]) != IntPtr.Zero;
+            this._selectionAgy = agyOuvert ? Uia.ConversationAntigravityAffichee() : null;
+            if (agyOuvert && Uia.ModeleAntigravity() is { } modele && this._quotas[2] is { } quota)
+            {
+                var famille = QuotaAntigravity.FamilleModele(modele);
+                if (famille is not null && quota.GroupeSelectionne != famille)
+                {
+                    var choisi = QuotaAntigravity.Actuel(quota with { GroupeSelectionne = famille }, this._quotaAgyLu);
+                    this._quotas[2] = choisi;
+                    // Choisir un modèle ne rafraîchit pas les données de consommation : garder leur vraie date.
+                    QuotaAntigravity.Garder(choisi, this._quotaAgyLu);
+                }
+            }
 
             var codex = Connecteurs.EvenementsActifs("codex") ? Cdp.Evaluer(Cdp.PortCodex, Js.SelectionCodex) : null;
             this._selectionCodex = codex is { ValueKind: JsonValueKind.String } s ? s.GetString() : null;
         }
 
-        // « 10m », « 3h », « 2d », « now » : âge affiché par Antigravity → instant approximatif.
-        private static DateTime AgeAffiche(String? texte)
+        private static String? LireTexte(String fichier)
         {
-            var m = Regex.Match(texte ?? "", @"^(\d+)\s*([smhdw])");
-            if (!m.Success)
+            try
             {
-                return DateTime.UtcNow;
+                using var flux = new FileStream(fichier, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var lecteur = new StreamReader(flux);
+                return lecteur.ReadToEnd();
             }
-
-            var n = Int32.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
-            return DateTime.UtcNow - m.Groups[2].Value switch
+            catch (Exception)
             {
-                "s" => TimeSpan.FromSeconds(n),
-                "m" => TimeSpan.FromMinutes(n),
-                "h" => TimeSpan.FromHours(n),
-                "d" => TimeSpan.FromDays(n),
-                _ => TimeSpan.FromDays(7 * n),
-            };
+                return null; // pas encore publié, ou en cours de remplacement : relu au tour suivant
+            }
+        }
+
+        // {at, conversations:[{id, title, runState, updateTime}]} → lignes de la barre latérale ; null si absente,
+        // illisible ou plus vieille que Lanceurs.FraicheurAgy (sidecar arrêté : les hooks seuls font foi, voir Antigravity()).
+        internal static List<(String Id, String Titre, DateTime Activite, Boolean Selection)>? LignesAgy(String? json, DateTime maintenant)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json ?? "");
+                var r = doc.RootElement;
+                if (!r.TryGetProperty("at", out var at) || !at.TryGetDateTime(out var lu) || maintenant - lu.ToUniversalTime() > Lanceurs.FraicheurAgy
+                    || !r.TryGetProperty("conversations", out var liste) || liste.ValueKind != JsonValueKind.Array)
+                {
+                    return null;
+                }
+
+                var lignes = new List<(String, String, DateTime, Boolean)>();
+                foreach (var c in liste.EnumerateArray())
+                {
+                    if (!c.TryGetProperty("id", out var id) || id.GetString() is not { Length: > 0 } identifiant)
+                    {
+                        continue;
+                    }
+
+                    var titre = c.TryGetProperty("title", out var t) && t.GetString() is { Length: > 0 } nom ? nom : "Antigravity";
+                    var activite = c.TryGetProperty("updateTime", out var u) && u.ValueKind == JsonValueKind.String && u.TryGetDateTime(out var quand)
+                        ? quand.ToUniversalTime() : DateTime.MinValue;
+                    lignes.Add((identifiant, titre, activite, false));
+                }
+
+                return lignes;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
     }
 }

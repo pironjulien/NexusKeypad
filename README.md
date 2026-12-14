@@ -202,12 +202,12 @@ and when one is missing the pad falls back to something useful instead of an emp
 | With | The pad gains | Without it |
 |---|---|---|
 | NexusKeypad connector (press its unplugged character to set up) | The AI's activity is connected to the pad, with setup and diagnostics under one name | The character offers setup; the app's existing data is not a verified full connection |
-| Local app connection (prepared by the keypad) | Codex and Antigravity conversations, usage views and dictation controls | An already running app without the connection shows a restart arrow; no shortcut editing is needed |
+| Local app connection (prepared by the keypad) | Codex conversations, usage view and dictation controls | An already running Codex without the connection shows a restart arrow; no shortcut editing is needed |
+| Antigravity's NexusKeypad sidecar (set up with its connector) | Antigravity conversations, their run state and its 5-hour and weekly limits, whatever way Antigravity was started | Antigravity activity from its hooks only, no quota |
 | [NexusAndroid](https://github.com/pironjulien/NexusAndroid) (phone over adb) | The photo key pastes your phone's latest photo into the AI conversation; Messages badge from the phone | The photo key shows an animated clock and date (or your PC's latest screenshot); Messages counted from its open tab only |
 | [NexusRelay](https://github.com/pironjulien/NexusRelay) (Claude, Codex and Antigravity talk to each other) | Tiny messengers walk between Claude and Codex or Antigravity and give each other an electric shock while they work for Claude | Each agent works on its own; no runner |
 | [NexusBrowser](https://github.com/pironjulien/NexusBrowser) (your real Chrome for AI agents) | Gmail unread count even with Gmail closed (read in your own Chrome session, only the number, stays on your PC) | Gmail counted only while it is open in a Chrome window or tab |
 | [NexusWindows](https://julienpiron.fr/nexuswindows/) (desktop apps for AI agents) | Your agents also drive desktop apps in the background | The pad does not depend on it |
-| Codex LB (local Codex load balancer) | Codex quota across all your accounts; a quota key that opens its dashboard | The official Codex app, quota read from its own logs, usage page in the browser |
 
 ## How it works
 
@@ -216,7 +216,7 @@ flowchart LR
   subgraph Agents
     C[Claude Desktop<br/>session files + hooks]
     X[Codex Desktop<br/>hooks + logs + CDP 9223]
-    A[Antigravity<br/>hooks + CDP 9227]
+    A[Antigravity<br/>hooks + sidecar]
   end
   H[nexuskeypad-hook.exe<br/>shared native hook writer] --> S[(~/.nexus/trinite)]
   C --> H
@@ -238,14 +238,16 @@ flowchart LR
   values. The displayed conversation identifies the account/organization, so quotas from different accounts are not mixed.
 - **Codex**: native lifecycle hooks bundled in its NexusKeypad plugin, subject to Codex's own review and trust,
   plus `~/.codex/session_index.jsonl` and `~/.codex/sessions/**/rollout-*.jsonl` for history, asynchronous questions
-  and fallback. Quota: the last `token_count` of its logs, or the `/api/accounts` of a local
-  [codex-lb](https://github.com/Soju06/codex-lb) when one runs on port 2455. Conversations are opened through the
-  app's debugging port 9223.
-- **Antigravity**: its sidebar read through the debugging port 9227, plus its NexusKeypad plugin's hooks
-  (`PreInvocation`, `PreToolUse`, `PostToolUse`, `Stop`); a finished turn counts as seen from the last view Antigravity
-  records itself (`~/.gemini/antigravity/annotations`), even without the port. Quota: the visible *View Usage* panel is read without clicking;
-  otherwise its own *Settings › Models* page is opened briefly at most every 15 minutes when idle conditions allow it.
-  There is no call to its internal language server or reuse of its token.
+  and fallback. Quota: the last `token_count` of its logs (its 5-hour window, and its weekly one or, on a plan
+  without it, its longest window, such as 30 days). Conversations are opened through the app's debugging port 9223.
+- **Antigravity**: no debugging port. Its NexusKeypad plugin's hooks (`PreInvocation`, `PreToolUse`, `PostToolUse`,
+  `Stop`) give the activity; the plugin's sidecar, which Antigravity itself starts and stops, lists the conversations
+  through Antigravity's official Conversation API (`ConversationService`, the same as its built-in *conversations*
+  skill) every 3 seconds and the usage summary its *Settings › Models* page shows at most every 10 minutes, and writes
+  them to `~/.nexus/trinite/api`. It uses the address and token Antigravity hands to its sidecars and never writes
+  them anywhere. The conversation shown, the selected model and the keys' gestures (open a conversation, *View
+  Usage*, focus the input, voice memo) go through UI Automation, as a screen reader would. A finished turn counts as
+  seen from the last view Antigravity records itself (`~/.gemini/antigravity/annotations`).
 - **Drawing**: pixel art computed from the clock, so a late frame still shows the right instant. Only key images that
   changed are sent to the Logi service (each one costs it more than drawing it): busy heads 12 frames per second, the
   rest 4 at most.
@@ -259,7 +261,8 @@ means repair, and crossed eyes mean an error. Each character keeps its own face 
 to install or repair only that AI's connector while preserving other settings. Dialogs use English; no text covers the
 Relay mini characters.
 
-A small arrow inside the character indicates an open app without its local keypad connection. Only this situation
+A small arrow inside the character indicates an open Codex without its local keypad connection (Antigravity never
+needs one: its sidecar starts with it). Only this situation
 can offer a separate restart, with consent and without forcing an app to close. Work, questions, permissions and
 dictation prevent it. Installing a connector never requires an already connected Codex or Antigravity to restart.
 Claude's character stays ready at idle; the diagnostic separately records whether its first real activity event has
@@ -275,10 +278,10 @@ One engine runs in Logitech Options+. The three connectors package each host's s
 add three engines or MCP servers. The keypad prepares the required local app launch options automatically.
 
 > [!WARNING]
-> **Debugging ports.** Opening a Codex or Antigravity conversation and dictating into them go through their Chromium
-> debugging port, on `127.0.0.1` only: the keypad starts the official app with its local connection (9223 and 9227
-> respectively). An app already open without it shows a restart arrow; use its key to finish setup, no shortcut needs
-> to be edited. Anything listening on these ports can drive the app: do not enable them on a shared PC.
+> **Debugging port.** Opening a Codex conversation and dictating into it go through its Chromium debugging port, on
+> `127.0.0.1` only: the keypad starts the official app with its local connection (9223). A Codex already open without
+> it shows a restart arrow; use its key to finish setup, no shortcut needs to be edited. Anything listening on this port
+> can drive the app: do not enable it on a shared PC. Antigravity is no longer started with a debugging port.
 
 ## Requirements
 
@@ -386,7 +389,8 @@ its own service under that app's privacy policy. See the [Privacy Policy](PRIVAC
 
 <details><summary><b>What is read, written and how to remove it</b></summary>
 
-- **Read**: the agents' local session files and logs, their windows (UI Automation) and pages (debugging ports), the
+- **Read**: the agents' local session files and logs, their windows (UI Automation), Codex's pages (debugging port),
+  Antigravity's conversation list and usage summary (its sidecar, through Antigravity's own API), the
   Windows audio, CPU and memory state; with a phone, its latest photo and its notification list over adb; the site
   key setting `~/.nexus/trinite/site.json` (and its image); the phone's Wi-Fi pairing note
   `~/.nexus/nexus-android/wifi.json`; when the website key has no `titre`, at each press, the page addresses of Chrome

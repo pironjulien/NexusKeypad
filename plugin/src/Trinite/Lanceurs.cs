@@ -34,8 +34,6 @@ namespace Loupedeck.TrinitePlugin
 
         public static String DerniereErreur(Int32 agent) => agent is >= 0 and < 3 ? Volatile.Read(ref Erreurs[agent]) : "unknown app";
 
-        private static String CodexLb => Path.Combine(Local, "ChatGPTLBLauncher", "ChatGPTLbLauncher.exe");
-
         // Lecture seulement : aucun processus démarré ou arrêté, aucun fichier écrit.
         public static PreparationLancement Preparer(Int32 agent)
         {
@@ -55,7 +53,7 @@ namespace Loupedeck.TrinitePlugin
                 var presente = agent switch
                 {
                     0 => PaquetPresent(ClaudeOfficiel),
-                    1 => File.Exists(CodexLb) || PaquetPresent(CodexOfficiel),
+                    1 => PaquetPresent(CodexOfficiel),
                     _ => AntigravityExecutable() is not null,
                 };
                 return presente ? new(EtatLancement.Fermee, "app is closed") : new(EtatLancement.Absent, "official app not found");
@@ -271,16 +269,11 @@ namespace Loupedeck.TrinitePlugin
 
             if (agent == 1)
             {
-                if (!dejaOuverte && File.Exists(CodexLb))
-                {
-                    return LancerUtilisateur(new ProcessStartInfo(CodexLb));
-                }
-
                 return ActiverPaquet(CodexOfficiel, dejaOuverte ? "" : $"--remote-debugging-port={Cdp.PortCodex} --remote-debugging-address=127.0.0.1");
             }
 
             var exe = AntigravityExecutable();
-            return exe is not null && LancerUtilisateur(CommandeAntigravity(exe, dejaOuverte));
+            return exe is not null && LancerUtilisateur(CommandeAntigravity(exe));
         }
 
         // Le shell interactif possède l'application : elle survit au service du pad et à son éventuel job Windows.
@@ -290,33 +283,9 @@ namespace Loupedeck.TrinitePlugin
             return true;
         }
 
-        internal static String ProfilAntigravity =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Antigravity");
-
-        internal static ProcessStartInfo CommandeAntigravity(String exe, Boolean dejaOuverte = false) =>
-            CommandeAntigravity(exe, ProfilAntigravity, dejaOuverte);
-
-        internal static ProcessStartInfo CommandeAntigravity(String exe, String? profil, Boolean dejaOuverte = false)
-        {
-            var info = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe) };
-            if (!dejaOuverte)
-            {
-                // Chrome 136+ (Electron 44 in Antigravity 2.37+) ignores --remote-debugging-port unless --user-data-dir is set.
-                var arguments = new List<String>
-                {
-                    $"--remote-debugging-port={Cdp.PortAntigravity}",
-                    "--remote-debugging-address=127.0.0.1",
-                };
-                if (!String.IsNullOrWhiteSpace(profil))
-                {
-                    arguments.Add($"--user-data-dir={profil}");
-                }
-
-                info.Arguments = UserApplication.ArgumentString([.. arguments]);
-            }
-
-            return info;
-        }
+        // Antigravity est lancé tel quel, comme par son raccourci : le pad ne lui ajoute plus de port de débogage (ses
+        // conversations et son quota viennent du sidecar du connecteur, sa vue d'UI Automation).
+        internal static ProcessStartInfo CommandeAntigravity(String exe) => new(exe) { WorkingDirectory = Path.GetDirectoryName(exe) };
 
         // Le raccourci créé par l'installation officielle est la source principale, sans reprendre ses arguments.
         // Les exécutables trouvés hors raccourci doivent aussi avoir une signature Google valide.
@@ -453,7 +422,12 @@ namespace Loupedeck.TrinitePlugin
 
         private static PreparationLancement VerifierConnexion(Int32 agent, List<Int32> processus)
         {
-            var port = agent == 1 ? Cdp.PortCodex : Cdp.PortAntigravity;
+            if (agent == 2)
+            {
+                return EtatAntigravity(FenetreVisible(processus), PublicationAgy());
+            }
+
+            var port = Cdp.PortCodex;
             var proprietaire = Proprietaire(port);
             if (proprietaire is not Int32 id || !processus.Contains(id))
             {
@@ -488,6 +462,36 @@ namespace Loupedeck.TrinitePlugin
             return trouvee;
         }
 
+        // Publication du sidecar du connecteur (hook\SidecarAntigravity.cs, API officielle ConversationService).
+        internal static String FichierConversationsAgy { get; set; } = Path.Combine(Environment.GetEnvironmentVariable("USERPROFILE") ?? "",
+            ".nexus", "trinite", "api", "antigravity-conversations.json");
+
+        // Le sidecar relit toutes les 3 s : au-delà de 20 s, il ne tourne plus (Antigravity fermé ou sidecar arrêté).
+        internal static readonly TimeSpan FraicheurAgy = TimeSpan.FromSeconds(20);
+
+        // Âge de la dernière publication du sidecar (son heure « at ») ; TimeSpan.MaxValue si aucune.
+        internal static TimeSpan PublicationAgy()
+        {
+            try
+            {
+                using var flux = new FileStream(FichierConversationsAgy, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var doc = JsonDocument.Parse(flux);
+                return doc.RootElement.TryGetProperty("at", out var at) && at.TryGetDateTime(out var lu)
+                    ? DateTime.UtcNow - lu.ToUniversalTime() : TimeSpan.MaxValue;
+            }
+            catch (Exception)
+            {
+                return TimeSpan.MaxValue;
+            }
+        }
+
+        // Antigravity ouvert : relié dès que son sidecar publie (toutes les 3 s) ; sinon la liaison est seulement inconnue,
+        // jamais « à relancer » (le sidecar démarre avec lui, il peut être en train de le faire).
+        internal static PreparationLancement EtatAntigravity(Boolean fenetreVisible, TimeSpan agePublication) =>
+            agePublication > FraicheurAgy ? new(EtatLancement.Erreur, "Antigravity's NexusKeypad sidecar has not published yet; normal app use remains available")
+            : fenetreVisible ? new(EtatLancement.Pret, "app connected through its sidecar")
+            : new(EtatLancement.Masquee, "sidecar running; reopen the app window without restarting");
+
         internal static PreparationLancement EtatPage(Int32 agent, Int32 port, String liste, Boolean fenetreVisible)
         {
             if (PageAttendue(agent, port, liste)) { return new(EtatLancement.Pret, "app connected"); }
@@ -519,8 +523,7 @@ namespace Loupedeck.TrinitePlugin
                     page.TryGetProperty("type", out var type) && type.GetString() == "page"
                     && page.TryGetProperty("webSocketDebuggerUrl", out var socket) && Uri.TryCreate(socket.GetString(), UriKind.Absolute, out var ws)
                     && ws.Scheme == "ws" && ws.IsLoopback && ws.Port == port
-                    && page.TryGetProperty("url", out var url) && (agent == 1 ? url.GetString() == "app://-/index.html"
-                        : agent == 2 && Uri.TryCreate(url.GetString(), UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && uri.IsLoopback));
+                    && page.TryGetProperty("url", out var url) && agent == 1 && url.GetString() == "app://-/index.html");
             }
             catch (Exception)
             {

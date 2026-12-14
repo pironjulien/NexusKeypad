@@ -1,0 +1,7 @@
+{
+  "display_name": "NexusKeypad",
+  "description": "Publishes your Antigravity conversations and usage limits to the NexusKeypad pad, locally, through Antigravity's official conversation API.",
+  "command": "__NEXUS_KEYPAD_HOOK__",
+  "args": ["sidecar", "antigravity"],
+  "restart_policy": "always"
+}

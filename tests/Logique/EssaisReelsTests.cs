@@ -136,42 +136,15 @@ public sealed class EssaisReelsTests
         Ecrire(JsonSerializer.Serialize(new { window = Uia.FenetrePrincipale("claude").ToInt64(), usage = Uia.UtilisationClaudeOuverte(), recording = Uia.DicteeClaudeObservee() }));
 
     [Fact(Explicit = true)]
-    public void Page_Antigravity_lue_passivement()
-    {
-        var lu = Cdp.Evaluer(Cdp.PortAntigravity, """
-            (() => {
-              const root = document.querySelector('#root'), css = root && getComputedStyle(root), rect = root?.getBoundingClientRect();
-              return JSON.stringify({title:document.title,route:location.pathname,ready:document.readyState,visibility:document.visibilityState,
-                rows:[...document.querySelectorAll('[data-testid=conversation-row-sidebar]')].map(r=>r.getAttribute('data-cascade-id')),
-                model:document.querySelector('[data-testid=model-selector-trigger]')?.getAttribute('aria-label'),
-                root:!!root,rootChildren:root?.childElementCount,rootStyle:css && {display:css.display,visibility:css.visibility,opacity:css.opacity},
-                rootRect:rect && {width:rect.width,height:rect.height},textLength:document.body?.innerText.length,
-                controls:{buttons:document.querySelectorAll('button').length,inputs:document.querySelectorAll('textarea,[contenteditable=true]').length,
-                  scripts:document.querySelectorAll('script').length,frames:document.querySelectorAll('iframe').length},
-                restore:[...document.querySelectorAll('button')].some(e=>(e.innerText||'').trim()==='Restore'),
-                labels:[...document.querySelectorAll('button[aria-label]')].map(e=>e.getAttribute('aria-label')).filter(x=>/conversation|model|archive|record|send|error|retry|back|close/i.test(x)),
-                testIds:[...new Set([...document.querySelectorAll('[data-testid]')].map(e=>e.getAttribute('data-testid')))].slice(0,70),
-                fault:['TypeError','ReferenceError','SyntaxError','Unexpected Application Error'].filter(x=>(document.body?.innerText||'').includes(x))});
-            })()
-            """, attente: 2);
-        Assert.True(lu is { ValueKind: JsonValueKind.String }, "Antigravity page unavailable.");
-        Ecrire(lu.Value.GetString());
-    }
+    public void Vue_Antigravity_lue_par_UI_Automation() =>
+        Ecrire(JsonSerializer.Serialize(new { shown = Uia.ConversationAntigravityAffichee(), model = Uia.ModeleAntigravity(), menu = Uia.MenuModelesAntigravityOuvert() }));
 
-    // Antigravity conversation (GUID) for the two checks below, given by NEXUSKEYPAD_ANTIGRAVITY_CONVERSATION.
+    // Antigravity conversation (GUID) for the check below, given by NEXUSKEYPAD_ANTIGRAVITY_CONVERSATION.
     private static String Conversation()
     {
         var cible = Environment.GetEnvironmentVariable("NEXUSKEYPAD_ANTIGRAVITY_CONVERSATION");
         Assert.True(Guid.TryParse(cible, out _), "Set NEXUSKEYPAD_ANTIGRAVITY_CONVERSATION to the conversation's GUID.");
         return cible;
-    }
-
-    [Fact(Explicit = true)]
-    public void Navigation_Antigravity_lue_passivement()
-    {
-        var etat = Cdp.Evaluer(Cdp.PortAntigravity, Js.NavigationAntigravity(Conversation()), attente: 2);
-        Assert.True(etat is { ValueKind: JsonValueKind.String }, "Antigravity page unavailable.");
-        Ecrire(etat.Value.GetString());
     }
 
     [Fact(Explicit = true)]

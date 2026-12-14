@@ -124,6 +124,7 @@ public sealed class ExecutableTests : IDisposable
         { "antigravity", "Stop", """{"terminationReason":"error","error":"RESOURCE_EXHAUSTED: quota"}""", "run", null, "limit" },
         { "antigravity", "Stop", """{"terminationReason":"max_steps_exceeded"}""", "run", null, "error" },
         { "antigravity", "Stop", """{"terminationReason":"model_stop"}""", "run", null, "done" },
+        { "claude", "Interrupt", """{"source":"user","reason":"stop","via":"client"}""", "run", null, "repos" }, // Échap : arrêté, pas fini
         { "claude", "StopFailure", """{"error":"rate_limit"}""", null, null, "limit" },
         { "claude", "StopFailure", """{"error_type":"billing_error"}""", null, null, "limit" },
         { "claude", "StopFailure", """{"error_type":"server_error"}""", null, null, "error" },

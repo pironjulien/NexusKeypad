@@ -1,50 +1,44 @@
+using System.Text.Json;
 using Loupedeck.TrinitePlugin;
 
 namespace NexusKeypad.Tests;
 
-// Codex quota read from Codex LB's /api/accounts: what Codex can really still use. /api/usage/summary counted the 5-hour
-// window of a Pro Lite account (weekly limit only) as full: 83% left announced on 07/11 while every account was blocked.
+// Codex quota from the rate_limits of its session logs (Codex LB, the account aggregator, stopped on 27/11/2026): each
+// window recognised by its length, the long gauge taking the week or else the longest window Codex reports.
 public sealed class QuotaCodexTests
 {
-    private static String Compte(String plan, String statut, Double? cinq, Double? cinqReste, Double semaine, Double? semaineReste) =>
-        $$"""{"planType":"{{plan}}","status":"{{statut}}","capacityCreditsPrimary":{{N(cinq)}},"remainingCreditsPrimary":{{N(cinqReste)}},"capacityCreditsSecondary":{{N(semaine)}},"remainingCreditsSecondary":{{N(semaineReste)}}}""";
+    // « @n@ » : la remise à zéro dans n heures (secondes Unix).
+    private static Quota Lire(String limites)
+    {
+        limites = System.Text.RegularExpressions.Regex.Replace(limites, "@(-?[0-9]+)@", m => Dans(Int32.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        using var doc = JsonDocument.Parse(limites);
+        return Observateur.QuotaCodexLimites(doc.RootElement);
+    }
 
-    private static String N(Double? v) => v is { } d ? d.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null";
-
-    private static Quota? Lire(params String[] comptes) => Observateur.QuotaCodexLb($$"""{"accounts":[{{String.Join(',', comptes)}}]}""");
+    private static Int64 Dans(Int32 heures) => DateTimeOffset.UtcNow.AddHours(heures).ToUnixTimeSeconds();
 
     [Fact]
-    public void Releve_du_07_11_pro_lite_plafonne_par_sa_semaine()
+    public void Cinq_heures_et_semaine()
     {
-        var q = Lire(
-            Compte("team", "rate_limited", 225, 0, 7560, 2646),
-            Compte("prolite", "active", 1125, null, 37800, 378),
-            Compte("team", "quota_exceeded", 225, 225, 7560, 0),
-            Compte("team", "quota_exceeded", 225, 225, 7560, 0));
-        Assert.NotNull(q);
-        Assert.Equal(1 - 378.0 / 1350, q!.Cinq!.Value, 6); // skynet bloqué, le Pro Lite limité à sa semaine
-        Assert.Equal(1 - 3024.0 / 60480, q.Semaine!.Value, 6);
+        var q = Lire("""{"primary":{"used_percent":20.0,"window_minutes":300,"resets_at":@2@},"secondary":{"used_percent":45.0,"window_minutes":10080,"resets_at":@50@}}""");
+        Assert.Equal(0.2, q.Cinq!.Value, 9);
+        Assert.Equal(0.45, q.Semaine!.Value, 9);
     }
 
     [Fact]
-    public void Pro_lite_plein_ne_bloque_pas_les_cinq_heures()
+    public void Forfait_a_fenetre_unique_de_30_jours()
     {
-        var q = Lire(Compte("team", "rate_limited", 225, 0, 7560, 2646), Compte("prolite", "active", 1125, null, 37800, 37800));
-        Assert.Equal(1 - 1125.0 / 1350, q!.Cinq!.Value, 6);
+        // Real reading of 14/12/2026: plan "free", a single 30-day window, no 5-hour or weekly one.
+        var q = Lire("""{"limit_id":"codex","primary":{"used_percent":6.0,"window_minutes":43200,"resets_at":@200@},"secondary":null}""");
+        Assert.Null(q.Cinq);
+        Assert.Equal(0.06, q.Semaine!.Value, 9);
     }
 
     [Fact]
-    public void Compte_actif_sans_fenetre_rapportee_compte_plein_plafonne_par_la_semaine()
+    public void Fenetre_passee_remise_a_zero_et_fenetre_inconnue_ignoree()
     {
-        Assert.Equal(0, Lire(Compte("team", "active", 225, null, 7560, 7000))!.Cinq!.Value, 6);
-        Assert.Equal(1 - 100.0 / 225, Lire(Compte("team", "active", 225, null, 7560, 100))!.Cinq!.Value, 6);
-    }
-
-    [Fact]
-    public void Compte_bloque_ou_en_pause()
-    {
-        var q = Lire(Compte("team", "rate_limited", 225, 225, 7560, 7560), Compte("team", "paused", 225, 225, 7560, 7560));
-        Assert.Equal(1, q!.Cinq!.Value, 6);
-        Assert.Equal(0, q.Semaine!.Value, 6);
+        var q = Lire("""{"primary":{"used_percent":90.0,"window_minutes":300,"resets_at":@-1@},"secondary":{"used_percent":30.0,"window_minutes":120}}""");
+        Assert.Equal(0, q.Cinq!.Value, 9);
+        Assert.Null(q.Semaine);
     }
 }

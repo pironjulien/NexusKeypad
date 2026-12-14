@@ -2,20 +2,16 @@ namespace Loupedeck.TrinitePlugin
 {
     using System;
     using System.Diagnostics;
-    using System.Text.Json;
     using System.Threading;
 
-    // Un geste au plus. Les attentes relisent seulement la page : un timeout de transport ne rejoue jamais le clic.
+    // Un geste au plus. Les attentes relisent seulement la page (UI Automation : adresse du document, lien de la ligne) :
+    // une lecture lente ne rejoue jamais l'appui.
     public static class NavigationAntigravity
     {
         public static Boolean Ouvrir(String conversation)
         {
             var horloge = Stopwatch.StartNew();
-            String? Lire() => Cdp.Evaluer(Cdp.PortAntigravity, Js.NavigationAntigravity(conversation), attente: 1)
-                is { ValueKind: JsonValueKind.String } valeur ? valeur.GetString() : null;
-            return Executer(Lire,
-                () => Cdp.Evaluer(Cdp.PortAntigravity, Js.OuvrirAntigravity(conversation, route: true), attente: 2)
-                    is { ValueKind: JsonValueKind.True },
+            return Executer(() => Uia.NavigationAntigravity(conversation), () => Uia.OuvrirAntigravity(conversation),
                 () => horloge.ElapsedMilliseconds, Thread.Sleep);
         }
 

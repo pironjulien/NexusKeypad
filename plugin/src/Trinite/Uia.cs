@@ -56,31 +56,39 @@ namespace Loupedeck.TrinitePlugin
 #if !POSTE
         // Donne le focus au champ de la fenêtre de Claude ; renvoie null si c'est prêt, sinon la raison.
         // vide : refusé si l'utilisateur a déjà commencé à écrire ; sinon le texte s'ajoute au sien (Photo, Capture).
-        public static String? PreparerSaisieClaude(IntPtr fenetre, Boolean vide)
+        public static String? PreparerSaisieClaude(IntPtr fenetre, Boolean vide) => PreparerSaisie(fenetre, vide, TypeEdit, "Prompt", "Claude");
+
+        // Même préparation pour Antigravity : son champ « Message input » (une liste déroulante pour UI Automation, à cause
+        // de ses suggestions @ et /), sans son port de débogage.
+        public static String? PreparerSaisieAntigravity(IntPtr fenetre, Boolean vide) => PreparerSaisie(fenetre, vide, TypeListeDeroulante, "Message input", "Antigravity");
+
+        private const Int32 TypeListeDeroulante = 50003; // UIA_ComboBoxControlTypeId
+
+        private static String? PreparerSaisie(IntPtr fenetre, Boolean vide, Int32 type, String nom, String appli)
         {
             var uia = Nouveau();
             var champs = uia.ElementFromHandle(fenetre)?.FindAll(TreeScopeDescendants,
-                uia.CreateAndCondition(uia.CreatePropertyCondition(TypePropriete, TypeEdit), uia.CreatePropertyCondition(NomPropriete, "Prompt")));
+                uia.CreateAndCondition(uia.CreatePropertyCondition(TypePropriete, type), uia.CreatePropertyCondition(NomPropriete, nom)));
             if (champs is null || champs.Length != 1)
             {
-                return champs is null || champs.Length == 0 ? "champ de saisie de Claude introuvable" : "plusieurs champs de saisie dans Claude";
+                return champs is null || champs.Length == 0 ? $"champ de saisie de {appli} introuvable" : $"plusieurs champs de saisie dans {appli}";
             }
 
             if (champs.GetElement(0) is not { } champ)
             {
-                return "champ de saisie de Claude introuvable";
+                return $"champ de saisie de {appli} introuvable";
             }
 
             if (vide)
             {
                 if (champ.GetCurrentPropertyValue(ValeurPropriete) is not String texte)
                 {
-                    return "contenu du champ de Claude illisible";
+                    return $"contenu du champ de {appli} illisible";
                 }
 
                 if (texte.Trim().Length > 0)
                 {
-                    return "le champ de Claude contient déjà un brouillon";
+                    return $"le champ de {appli} contient déjà un brouillon";
                 }
             }
 
@@ -95,7 +103,7 @@ namespace Loupedeck.TrinitePlugin
                 System.Threading.Thread.Sleep(50);
             }
 
-            return "le champ de Claude n'a pas pris le focus";
+            return $"le champ de {appli} n'a pas pris le focus";
         }
 #endif
 
@@ -563,6 +571,149 @@ namespace Loupedeck.TrinitePlugin
                 });
             }
             catch (Exception) { return null; }
+        }
+
+        // Antigravity sans son port de débogage (comme Relay, ses interfaces prévues seulement) : sa page telle qu'il la
+        // publie à UI Automation, comme pour un lecteur d'écran (relevé sur Antigravity 2.40, 14/12). La vue affichée est
+        // l'adresse de son document (http://127.0.0.1:<port>/c/<id>), chaque ligne de la barre latérale un lien vers
+        // cette adresse, le sélecteur de modèle un bouton « Select model, current: <modèle> ».
+        private const Int32 TypeLien = 50005; // UIA_HyperlinkControlTypeId
+        private const String ProcessusAgy = "Antigravity";
+        private const String ModeleAgy = "Select model, current: ";
+        private static readonly Regex RouteAgy = new(@"^http://(?:127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}/c/([0-9a-fA-F-]{36})(?:[/?#]|$)");
+
+        // Identifiant d'une adresse de vue d'Antigravity ; null pour toute autre page.
+        public static String? ConversationDeRoute(String? adresse) => RouteAgy.Match(adresse ?? "") is { Success: true } m
+            && Guid.TryParseExact(m.Groups[1].Value, "D", out var id) ? id.ToString("D") : null;
+
+        // La conversation affichée : une seule adresse de vue parmi les documents de ses fenêtres ; sinon null.
+        public static String? ConversationAntigravityAffichee()
+        {
+            try
+            {
+                var uia = Nouveau();
+                var ids = Fenetres(ProcessusAgy).SelectMany(f => Tous(uia, f, uia.CreatePropertyCondition(TypePropriete, TypeDocument)))
+                    .Select(d => ConversationDeRoute(d.GetCurrentPropertyValue(ValeurPropriete) as String)).OfType<String>()
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                return ids.Length == 1 ? ids[0] : null;
+            }
+            catch (Exception) { return null; }
+        }
+
+        // Le lien de sa ligne dans la barre latérale (barre repliée ou conversation hors de la liste : absent).
+        private static IUIAutomationElement? LienAntigravity(IUIAutomation uia, String id) => Fenetres(ProcessusAgy)
+            .SelectMany(f => Tous(uia, f, uia.CreatePropertyCondition(TypePropriete, TypeLien)))
+            .FirstOrDefault(l => String.Equals(ConversationDeRoute(l.GetCurrentPropertyValue(ValeurPropriete) as String), id, StringComparison.OrdinalIgnoreCase));
+
+        // « open » (affichée), « ready » (sa ligne est là, un appui peut l'ouvrir), sinon null : l'état que
+        // NavigationAntigravity attend avant son geste unique.
+        public static String? NavigationAntigravity(String id)
+        {
+            try
+            {
+                if (String.Equals(ConversationAntigravityAffichee(), id, StringComparison.OrdinalIgnoreCase)) { return "open"; }
+                return LienAntigravity(Nouveau(), id) is not null ? "ready" : null;
+            }
+            catch (Exception) { return null; }
+        }
+
+        // Appui natif (Invoke) sur sa ligne : sans souris ni premier plan.
+        public static Boolean OuvrirAntigravity(String id)
+        {
+            try
+            {
+                if (LienAntigravity(Nouveau(), id)?.GetCurrentPattern(MotifInvoke) is not IUIAutomationInvokePattern appui) { return false; }
+                appui.Invoke();
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        private static IUIAutomationElement? SelecteurModeleAntigravity(IUIAutomation uia) => Fenetres(ProcessusAgy)
+            .Select(f => uia.ElementFromHandle(f)?.FindFirst(TreeScopeDescendants,
+                uia.CreateAndCondition(uia.CreatePropertyCondition(TypePropriete, TypeBouton), uia.CreatePropertyConditionEx(NomPropriete, ModeleAgy, SousChaine))))
+            .FirstOrDefault(b => b is not null);
+
+        // Nom du modèle choisi (« Gemini 4 Hydrogen Medium ») ; null si illisible.
+        public static String? ModeleAntigravity()
+        {
+            try
+            {
+                return SelecteurModeleAntigravity(Nouveau())?.GetCurrentPropertyValue(NomPropriete) is String nom
+                    && nom.StartsWith(ModeleAgy, StringComparison.Ordinal) ? nom[ModeleAgy.Length..].Trim() : null;
+            }
+            catch (Exception) { return null; }
+        }
+
+        // Menu des modèles (ses quotas, « View Usage ») : ouvert (vrai), fermé (faux), illisible (null).
+        public static Boolean? MenuModelesAntigravityOuvert()
+        {
+            try
+            {
+                return SelecteurModeleAntigravity(Nouveau())?.GetCurrentPattern(MotifDeplier) is IUIAutomationExpandCollapsePattern menu
+                    && menu.CurrentExpandCollapseState is 0 or 1 ? menu.CurrentExpandCollapseState == 1 : null;
+            }
+            catch (Exception) { return null; }
+        }
+
+        // Ouvre ou referme le menu des modèles, puis relit son état ; vrai s'il est dans l'état voulu.
+        public static Boolean MenuModelesAntigravity(Boolean ouvrir)
+        {
+            try
+            {
+                var bouton = SelecteurModeleAntigravity(Nouveau());
+                if (bouton?.GetCurrentPattern(MotifDeplier) is not IUIAutomationExpandCollapsePattern menu) { return false; }
+                if (menu.CurrentExpandCollapseState == 1 == ouvrir) { return true; }
+                return GestePuisEtat(ouvrir ? menu.Expand : menu.Collapse, MenuModelesAntigravityOuvert, ouvrir);
+            }
+            catch (Exception) { return false; }
+        }
+
+        // Détail des quotas : menu des modèles ouvert, puis son entrée « View Usage » (un sous-menu), comme à la main ;
+        // laissé ouvert pour l'utilisateur. Vrai si l'entrée a été ouverte.
+        public static Boolean UsageAntigravity()
+        {
+            try
+            {
+                if (!MenuModelesAntigravity(ouvrir: true)) { return false; }
+                var uia = Nouveau();
+                var condition = uia.CreateAndCondition(uia.CreatePropertyCondition(TypePropriete, 50011), // UIA_MenuItemControlTypeId
+                    uia.CreatePropertyCondition(NomPropriete, "View Usage"));
+                for (var i = 0; i < 20; i++)
+                {
+                    if (Fenetres(ProcessusAgy).Select(f => uia.ElementFromHandle(f)?.FindFirst(TreeScopeDescendants, condition))
+                        .FirstOrDefault(e => e is not null) is { } entree)
+                    {
+                        if (entree.GetCurrentPattern(MotifDeplier) is IUIAutomationExpandCollapsePattern sous)
+                        {
+                            sous.Expand();
+                            return true;
+                        }
+
+                        if (entree.GetCurrentPattern(MotifInvoke) is IUIAutomationInvokePattern appui)
+                        {
+                            appui.Invoke();
+                            return true;
+                        }
+
+                        return false;
+                    }
+
+                    System.Threading.Thread.Sleep(100);
+                }
+
+                return false;
+            }
+            catch (Exception) { return false; }
+        }
+
+        private static System.Collections.Generic.IEnumerable<IUIAutomationElement> Tous(IUIAutomation uia, IntPtr fenetre, IUIAutomationCondition condition)
+        {
+            var liste = uia.ElementFromHandle(fenetre)?.FindAll(TreeScopeDescendants, condition);
+            for (var i = 0; i < (liste?.Length ?? 0); i++)
+            {
+                if (liste?.GetElement(i) is { } element) { yield return element; }
+            }
         }
 #endif
 

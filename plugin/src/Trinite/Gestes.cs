@@ -26,8 +26,9 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        // Ouvre la conversation dans son appli : lien claude:// pour Claude, clic sur sa ligne par le port pour les deux autres.
-        // Vrai si l'ID voulu est relu : document de Claude, sélection Codex ou route Antigravity.
+        // Ouvre la conversation dans son appli : lien claude:// pour Claude, lien codex:// (sinon clic sur sa ligne par le
+        // port) pour Codex, appui UI Automation sur sa ligne pour Antigravity. Vrai si l'ID voulu est relu : document de
+        // Claude, sélection Codex ou adresse de la vue d'Antigravity.
         public static Boolean Ouvrir(Int32 agent, Conversation c)
         {
             if (c is null || String.IsNullOrEmpty(c.Id)) { return false; }
@@ -86,8 +87,8 @@ namespace Loupedeck.TrinitePlugin
 
                     return false;
                 default:
-                    // Fenêtre fermée (dans la zone de notification) : pas de page sur le port tant qu'elle n'est pas rouverte. Sa
-                    // page est attendue passivement avant le clic unique sur sa ligne ou sa route.
+                    // Fenêtre fermée (dans la zone de notification) : rouverte d'abord ; sa ligne est attendue passivement avant
+                    // l'appui unique.
                     Premier(agent);
                     return NavigationAntigravity.Ouvrir(c.Id);
             }
@@ -119,9 +120,13 @@ namespace Loupedeck.TrinitePlugin
                     // encore affiché) n'arrête pas les passes suivantes : la conversation restait au milieu (25/10).
                     Uia.DescendreClaude(fenetre => encore() && GetForegroundWindow() == fenetre);
                 }
+                else if (agent == 1)
+                {
+                    Cdp.Evaluer(Cdp.PortCodex, Js.Descendre, attente: 1);
+                }
                 else
                 {
-                    Cdp.Evaluer(agent == 1 ? Cdp.PortCodex : Cdp.PortAntigravity, Js.Descendre, attente: 1);
+                    return; // Antigravity ouvre la conversation choisie sur son dernier message
                 }
 
                 Thread.Sleep(400);
@@ -129,22 +134,26 @@ namespace Loupedeck.TrinitePlugin
         }
 
         // Ligne des jauges : le détail des quotas de l'IA, sous la même forme pour les trois. Claude : sa boîte
-        // « Utilisation » ; Antigravity : sa boîte « View Usage » (menu des modèles) ; Codex : l'appli web installée Codex
-        // LB (ses comptes cumulés, ceux de la jauge), ramenée devant si elle est ouverte. Un deuxième appui referme le
-        // détail (boîte refermée, Codex LB réduite). Faux si l'appli n'était pas prête : elle est seulement lancée (ou
-        // ramenée) ; l'appui suivant ouvre le détail.
+        // « Utilisation » ; Antigravity : son menu des modèles et son entrée « View Usage » (UI Automation) ; Codex : sa
+        // page d'usage officielle. Un deuxième appui referme le détail (boîte refermée). Faux si l'appli n'était pas prête :
+        // elle est seulement lancée (ou ramenée) ; l'appui suivant ouvre le détail.
         public static Boolean Utilisation(Int32 agent)
         {
             if (!Connecteurs.EvenementsActifs(Observateur.Agents[agent])) { return false; }
             if (agent == 1)
             {
-                return CodexLb();
+                return UsageCodex();
+            }
+
+            if (agent == 2)
+            {
+                QuotaAntigravity.Demander(); // la jauge suit le détail ouvert : le sidecar relit le quota
             }
 
             // Boîte déjà ouverte : refermée, l'appli reste où elle est.
             var fermeture = agent == 0
                 ? Uia.UtilisationClaudeOuverte() == true ? Uia.FermerUtilisationClaude() : (Boolean?)null
-                : FermerBoiteAntigravity();
+                : Uia.MenuModelesAntigravityOuvert() == true ? Uia.MenuModelesAntigravity(ouvrir: false) : (Boolean?)null;
             if (fermeture is Boolean fermee)
             {
                 return fermee;
@@ -160,14 +169,14 @@ namespace Loupedeck.TrinitePlugin
             AttendreClaude();
             var probleme = agent == 0
                 ? Uia.OuvrirUtilisationClaude() ? null : "bouton « Utilisation » de Claude introuvable"
-                : Saisie(Cdp.PortAntigravity, Js.BoiteUtilisationAntigravity);
+                : Uia.UsageAntigravity() ? null : "menu des modèles ou entrée « View Usage » d'Antigravity introuvable";
             if (probleme is not null)
             {
                 PluginLog.Warning($"Utilisation : {probleme}");
                 return false;
             }
 
-            return agent == 0 || Uia.ConfirmerEtat(UtilisationAntigravityOuverte, true);
+            return true;
         }
 
         // Le détail peut s'ouvrir : bouton « Utilisation » de Claude, sélecteur de modèle d'Antigravity (lus sans rien cliquer).
@@ -175,74 +184,20 @@ namespace Loupedeck.TrinitePlugin
         {
             0 => Uia.BoutonUtilisationClaude(),
             1 => true,
-            _ => Cdp.Evaluer(Cdp.PortAntigravity, Js.SelecteurAntigravity, attente: 1) is { ValueKind: System.Text.Json.JsonValueKind.True },
+            _ => Uia.ModeleAntigravity() is not null,
         };
 
-        // Menu des modèles d'Antigravity ouvert : refermé d'un clic de confiance sur son sélecteur (vrai s'il l'était).
-        private static Boolean? UtilisationAntigravityOuverte()
+        // Codex : sa page d'usage officielle dans le navigateur (Codex LB, l'agrégateur de comptes, est arrêté depuis le
+        // 27/11/2026). Déjà devant : rien de plus, pas d'onglet en double.
+        private static Boolean UsageCodex()
         {
-            var etat = Cdp.Evaluer(Cdp.PortAntigravity, Js.UtilisationAntigravityOuverte, attente: 1);
-            return etat is { ValueKind: System.Text.Json.JsonValueKind.True } ? true
-                : etat is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : null;
-        }
-
-        private static Boolean? FermerBoiteAntigravity()
-        {
-            if (Cdp.Evaluer(Cdp.PortAntigravity, Js.MenuModelesAntigravity, attente: 1) is not { ValueKind: System.Text.Json.JsonValueKind.Array } point)
+            if (UsageOfficielCodexDevant())
             {
-                return null;
+                return true;
             }
 
-            // Le menu était ouvert : l'appui est pris par la fermeture, réussie ou non (journalisée si le menu reste ouvert).
-            if (!Cdp.Cliquer(Cdp.PortAntigravity, point[0].GetDouble(), point[1].GetDouble())
-                || !Uia.ConfirmerEtat(() => Cdp.Evaluer(Cdp.PortAntigravity, Js.MenuModelesAntigravity, attente: 1) is { } lu
-                    ? lu.ValueKind == System.Text.Json.JsonValueKind.Null ? false
-                        : lu.ValueKind == System.Text.Json.JsonValueKind.Array ? true : null
-                    : null, false, 1500))
-            {
-                PluginLog.Warning("Utilisation : la boîte des quotas d'Antigravity ne s'est pas refermée");
-                return false;
-            }
-
-            return true;
-        }
-
-        // Codex LB, l'appli web installée dans Chrome (sa page des comptes) : sa fenêtre ramenée devant en plein écran si
-        // elle est ouverte (relancée, Chrome en ouvrait une deuxième), sinon lancée par son raccourci d'appli ; sans
-        // appli installée, la page d'usage officielle de Codex dans le navigateur.
-        private static Boolean CodexLb()
-        {
-            const String Titre = "Codex LB";
-            var fenetre = Uia.FenetreTitreDebut("chrome", Titre);
-            if (fenetre != IntPtr.Zero && fenetre == GetForegroundWindow())
-            {
-                FermerSiDevant(fenetre);
-                return !IsWindowVisible(fenetre); // résultat relu même si la fermeture a été refusée
-            }
-
-            if (fenetre != IntPtr.Zero)
-            {
-                Devant(fenetre);
-                return Attendre(() => IsWindowVisible(fenetre) && GetForegroundWindow() == fenetre, 1618);
-            }
-
-            var chrome = Path.Combine(Local, "Google", "Chrome", "User Data");
-            var raccourci = Directory.Exists(chrome)
-                ? Directory.EnumerateDirectories(chrome).Select(p => Path.Combine(p, "Web Applications"))
-                    .Where(Directory.Exists)
-                    .SelectMany(w => Directory.EnumerateFiles(w, Titre + ".lnk", SearchOption.AllDirectories))
-                    .FirstOrDefault()
-                : null;
-            if (raccourci is null)
-            {
-                Lancer("https://chatgpt.com/codex/settings/usage");
-                return Attendre(UsageOfficielCodexDevant, 4000);
-            }
-
-            Lancer(raccourci);
-            _ = System.Threading.Tasks.Task.Run(() => AgrandirALOuverture(() => Uia.FenetreTitreDebut("chrome", Titre)));
-            return Attendre(() => Uia.FenetreTitreDebut("chrome", Titre) is var f && f != IntPtr.Zero
-                && IsWindowVisible(f) && GetForegroundWindow() == f, 4000);
+            Lancer("https://chatgpt.com/codex/settings/usage");
+            return Attendre(UsageOfficielCodexDevant, 4000);
         }
 
         private static readonly String[] Navigateurs = ["chrome", "msedge", "firefox"];
@@ -508,7 +463,7 @@ namespace Loupedeck.TrinitePlugin
             {
                 0 => AttendreEt(() => Uia.PreparerSaisieClaude(fenetre, vide)),
                 1 => Port(Cdp.PortCodex, [VK_MENU, 0x4C]),
-                2 => Port(Cdp.PortAntigravity, [VK_CONTROL, 0x4C]),
+                2 => Uia.PreparerSaisieAntigravity(fenetre, vide),
                 _ => "aucune appli d'IA au premier plan",
             };
             if (probleme is null)
@@ -600,9 +555,8 @@ namespace Loupedeck.TrinitePlugin
                 if (agent == 0) { return Uia.DicteeClaudeObservee(); }
                 if (agent == 2)
                 {
-                    // Port muet : son bouton d'arrêt relu par UI Automation (enregistrement en cours).
-                    return Lire(Cdp.PortAntigravity) ?? (Uia.FenetrePrincipale(Observateur.Processus[2]) is var f && f != IntPtr.Zero
-                        ? Uia.BoutonActif(f, Js.Arrets) : null);
+                    // Son bouton d'arrêt relu par UI Automation (enregistrement en cours).
+                    return Uia.FenetrePrincipale(Observateur.Processus[2]) is var f && f != IntPtr.Zero ? Uia.BoutonActif(f, Js.Arrets) : null;
                 }
                 if (agent != 1) { return null; }
                 var principale = Lire(Cdp.PortCodex);

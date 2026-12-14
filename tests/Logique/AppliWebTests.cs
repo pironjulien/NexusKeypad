@@ -7,12 +7,16 @@ namespace NexusKeypad.Tests;
 public sealed class AppliWebTests
 {
     [Fact]
-    public void Identifiant_Antigravity_passe_en_chaine_JSON()
+    public void Vue_d_Antigravity_lue_par_son_adresse()
     {
-        // The identifier stays a JSON string (no injection into the script).
-        var js = Js.OuvrirAntigravity("abc'); alert(1); ('", route: true);
-        Vrai(js.Contains("location.assign", StringComparison.Ordinal), "route /c/<id> si la ligne manque");
-        Vrai(!js.Contains("'); alert(1)", StringComparison.Ordinal) && js.Contains("abc" + (Char)92 + "u0027", StringComparison.Ordinal), "identifiant passé en chaîne JSON échappée");
+        // UI Automation gives the value of its document and sidebar links: only its own local view address counts.
+        var id = "682e8271-45ad-4769-87ce-9793e361e7b5";
+        Vrai(Uia.ConversationDeRoute("http://127.0.0.1:60785/c/" + id) == id, "vue locale /c/<id> reconnue");
+        Vrai(Uia.ConversationDeRoute("http://127.0.0.1:60785/c/" + id.ToUpperInvariant() + "?x=1") == id, "identifiant normalisé, paramètres ignorés");
+        Vrai(Uia.ConversationDeRoute("http://127.0.0.1:60785/") is null && Uia.ConversationDeRoute("http://127.0.0.1:60785/customizations") is null,
+            "accueil ou autre page : aucune conversation");
+        Vrai(Uia.ConversationDeRoute("https://example.com/c/" + id) is null && Uia.ConversationDeRoute("http://127.0.0.1:1/c/not-a-guid") is null
+            && Uia.ConversationDeRoute(null) is null, "site distant ou identifiant invalide refusé");
     }
 
     [Fact]

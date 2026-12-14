@@ -38,7 +38,7 @@ namespace Loupedeck.TrinitePlugin
     {
         public const String Nom = "nexus-keypad";
         // The product's version: the connector folder is also NexusSystem's catalog plugin, pinned at the release tag.
-        public const String Version = "1.10.8";
+        public const String Version = "1.11.0";
         private const String ProgrammeHook = "__NEXUS_KEYPAD_HOOK__";
         private static readonly String[] Agents = ["claude", "codex", "antigravity"];
         private static readonly Object Verrou = new();
@@ -367,7 +367,11 @@ namespace Loupedeck.TrinitePlugin
             ("antigravity", "plugin.json", "plugin.json"),
             ("antigravity", "hooks.json", "hooks.json"),
             ("antigravity", "assets/logo.png", "logo.png"),
+            ("antigravity", "sidecars/pad/sidecar.json", "sidecars/pad/sidecar.json"),
         ];
+
+        // Antigravity's sidecar id for the plugin's "pad" sidecar (sidecars.md: <plugin>/<sidecar folder>).
+        internal const String SidecarAgy = Nom + "/pad";
 
         /// <summary>Files of the agent's connector, at their installed relative paths (guide included).</summary>
         private static List<(String Relatif, Byte[] Contenu)> FichiersConnecteur(Int32 agent)
@@ -388,6 +392,7 @@ namespace Loupedeck.TrinitePlugin
                 if ((File.GetAttributes(chemin) & FileAttributes.ReparsePoint) != 0) { throw new IOException("Le paquet contient un lien."); }
                 var contenu = File.ReadAllBytes(chemin);
                 if (agent == 2 && cible == "hooks.json") { contenu = RendreHooksAgy(contenu); }
+                if (agent == 2 && cible == "sidecars/pad/sidecar.json") { contenu = RendreSidecarAgy(contenu); }
                 fichiers.Add((cible.Replace('/', Path.DirectorySeparatorChar), contenu));
             }
             return fichiers;
@@ -477,6 +482,7 @@ namespace Loupedeck.TrinitePlugin
                     };
                     if (!actif) { return new(EtatConnexion.Activer, "NexusKeypad est désactivé dans cette IA."); }
                     if (agent == 2 && !HooksAgyConformes()) { return new(EtatConnexion.Reparer, "Les événements Antigravity ne sont plus reliés au connecteur."); }
+                    if (agent == 2 && !SidecarAgyActif()) { return new(EtatConnexion.Reparer, "Le sidecar NexusKeypad d'Antigravity (conversations et quota) n'est pas activé."); }
                     if (agent == 0 && recu["identity"]!.GetValue<String>() == Nom + "@nexuskeypad")
                     {
                         var chemin = (LireJson(Path.Combine(Claude, "settings.json"))["extraKnownMarketplaces"] as JsonObject)?["nexuskeypad"]?["source"]?["path"]?.GetValue<String>();
@@ -717,6 +723,21 @@ namespace Loupedeck.TrinitePlugin
             if (!JsonNode.DeepEquals(source, attendu)) { throw new InvalidDataException("Les hooks du paquet Antigravity sont incohérents."); }
             return Utf8(Json(new JsonObject { [Nom] = EtatsEnDirect.GroupeAntigravity(CheminHook(Executable)) }));
         }
+
+        // The sidecar runs the shared program directly (no shell): its own path, never a placeholder.
+        private static Byte[] RendreSidecarAgy(Byte[] modele)
+        {
+            if (JsonNode.Parse(Encoding.UTF8.GetString(modele)) is not JsonObject sidecar || sidecar["command"]?.GetValue<String>() != ProgrammeHook)
+            {
+                throw new InvalidDataException("Le sidecar du paquet Antigravity est incohérent.");
+            }
+
+            sidecar["command"] = Executable;
+            return Utf8(Json(sidecar));
+        }
+
+        private static Boolean SidecarAgyActif() =>
+            (LireJson(Path.Combine(Gemini, "config.json"))["sidecars"] as JsonObject)?[SidecarAgy]?["enabled"]?.GetValue<Boolean>() == true;
 
         // Codex reads no variable in a hook command: cmd.exe expands %LOCALAPPDATA% to the program's stable place.
         internal const String ProgrammeCodex = "cmd.exe /d /c \"%LOCALAPPDATA%\\NexusKeypad\\hook\\" + EtatsEnDirect.NomExe + "\"";
@@ -1037,6 +1058,8 @@ namespace Loupedeck.TrinitePlugin
                     {
                         var configuration = LireJson(Path.Combine(Gemini, "config.json"));
                         Objet(Objet(configuration, "plugins"), Nom)["enabled"] = actif;
+                        // Sidecars are off by default (sidecars.md): the pad's own is turned on and off with the connector.
+                        Objet(Objet(configuration, "sidecars"), SidecarAgy)["enabled"] = actif;
                         transaction.PoserJson(Path.Combine(Gemini, "config.json"), configuration);
                         var hooks = LireJson(Path.Combine(Gemini, "hooks.json"));
                         EtatsEnDirect.RetirerAnciensHooksAntigravity(hooks);

@@ -12,13 +12,12 @@ namespace Loupedeck.TrinitePlugin
     // fermée), page de l'appli absente de ses cibles, ou script sans résultat (délai dépassé, erreur dans la page).
     public enum IssueCdp { Repondu, PortInjoignable, PageAbsente, SansResultat }
 
-    // Client minimal du port de débogage de Codex (9223) et d'Antigravity (9227), comme le relais : un Runtime.evaluate.
+    // Client minimal du port de débogage de Codex (9223), comme le relais : un Runtime.evaluate. Antigravity n'est plus
+    // lu par son port (sidecar du connecteur et UI Automation, comme Relay).
     public static class Cdp
     {
-        private static readonly String[] ClicSouris = ["mousePressed", "mouseReleased"];
 
         public const Int32 PortCodex = 9223;
-        public const Int32 PortAntigravity = 9227;
 
         private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(1.5) };
 
@@ -37,7 +36,7 @@ namespace Loupedeck.TrinitePlugin
             try
             {
                 using var liste = JsonDocument.Parse(Http.GetStringAsync($"http://127.0.0.1:{port}/json/list").GetAwaiter().GetResult());
-                if (SelectionnerPage(liste.RootElement, port, url) is not { } trouvee)
+                if (SelectionnerPage(liste.RootElement, url) is not { } trouvee)
                 {
                     issue = IssueCdp.PageAbsente;
                     return null;
@@ -70,28 +69,6 @@ namespace Loupedeck.TrinitePlugin
             return null;
         }
 
-        // Clic de souris « de confiance » (Input.dispatchMouseEvent) au point (x, y) de la page principale, appli devant ou
-        // non : un menu d'Antigravity ne se referme pas sur un clic simulé en JavaScript. Vrai si le clic est parti.
-        public static Boolean Cliquer(Int32 port, Double x, Double y)
-        {
-            try
-            {
-                using var session = Session.Ouvrir(port, null, 2);
-                if (session is null)
-                {
-                    return false;
-                }
-
-                // Vrai seulement si les deux événements sont acceptés (une erreur CDP n'a pas de « result »).
-                return ClicSouris
-                    .All(type => session.Envoyer("Input.dispatchMouseEvent", new { type, x, y, button = "left", clickCount = 1 }) is not null);
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
         // La page d'adresse url est-elle ouverte ? Null : port muet (appli fermée ou occupée).
         public static Boolean? PageOuverte(Int32 port, String url)
         {
@@ -106,8 +83,8 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        // Sélectionne la cible CDP correspondant à l'appli (jamais un onglet web externe ouvert dans Antigravity).
-        public static JsonElement? SelectionnerPage(JsonElement liste, Int32 port, String? url = null)
+        // Sélectionne la cible CDP correspondant à l'appli : la page principale de Codex.
+        public static JsonElement? SelectionnerPage(JsonElement liste, String? url = null)
         {
             var pages = liste.EnumerateArray().Where(t =>
                 t.TryGetProperty("type", out var tp) && tp.GetString() == "page"
@@ -118,39 +95,8 @@ namespace Loupedeck.TrinitePlugin
                 return exacte.ValueKind == JsonValueKind.Object ? exacte : null;
             }
 
-            if (port == PortCodex)
-            {
-                var codex = pages.FirstOrDefault(t => t.GetProperty("url").GetString() == "app://-/index.html");
-                return codex.ValueKind == JsonValueKind.Object ? codex : null;
-            }
-
-            // Antigravity : exclure les pages d'attente data: et les onglets web externes ouverts dans son navigateur intégré ;
-            // s'il reste plusieurs pages locales (ex. aperçu localhost), préférer celle dont le titre finit par Antigravity,
-            // sinon son serveur HTTPS local (127.0.0.1), avant tout autre aperçu local.
-            var locales = pages.Where(t =>
-            {
-                var adresse = t.GetProperty("url").GetString();
-                return Uri.TryCreate(adresse, UriKind.Absolute, out var uri)
-                    && (uri.IsLoopback || String.Equals(uri.Scheme, "app", StringComparison.OrdinalIgnoreCase));
-            }).ToArray();
-            if (locales.Length == 0)
-            {
-                return null;
-            }
-
-            var principale = locales.FirstOrDefault(t =>
-                t.TryGetProperty("title", out var titre) && titre.GetString() is { } nom
-                && (nom.EndsWith(" - Antigravity", StringComparison.Ordinal) || nom == "Antigravity"));
-            if (principale.ValueKind == JsonValueKind.Object)
-            {
-                return principale;
-            }
-
-            var httpsBoucle = locales.FirstOrDefault(t =>
-                Uri.TryCreate(t.GetProperty("url").GetString(), UriKind.Absolute, out var uri)
-                && String.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
-                && String.Equals(uri.Host, "127.0.0.1", StringComparison.Ordinal));
-            return httpsBoucle.ValueKind == JsonValueKind.Object ? httpsBoucle : locales[0];
+            var codex = pages.FirstOrDefault(t => t.GetProperty("url").GetString() == "app://-/index.html");
+            return codex.ValueKind == JsonValueKind.Object ? codex : null;
         }
 
         // Une liaison avec une page : commandes numérotées, réponse attendue pour chacune.
@@ -165,7 +111,7 @@ namespace Loupedeck.TrinitePlugin
             public static Session? Ouvrir(Int32 port, String? url, Int32 attente)
             {
                 using var liste = JsonDocument.Parse(Http.GetStringAsync($"http://127.0.0.1:{port}/json/list").GetAwaiter().GetResult());
-                return SelectionnerPage(liste.RootElement, port, url) is { } page ? Connecter(page, attente) : null;
+                return SelectionnerPage(liste.RootElement, url) is { } page ? Connecter(page, attente) : null;
             }
 
             public static Session Connecter(JsonElement page, Int32 attente)

@@ -208,72 +208,15 @@ namespace Loupedeck.TrinitePlugin
 
         private String Sujet(FileInfo f) => this.SujetEtSource(f).Sujet;
 
-        // Quota de Codex : celui de Codex LB, cumulé sur ses comptes (/api/accounts) ; sans LB, le dernier « token_count »
-        // des journaux, qui ne reflète que le compte qui a servi la dernière réponse.
-        private Quota? QuotaCodex()
-        {
-            try
-            {
-                return QuotaCodexLb(CodexLb.GetStringAsync("http://127.0.0.1:2455/api/accounts").GetAwaiter().GetResult());
-            }
-            catch (Exception)
-            {
-                return QuotaCodexJournaux(); // Codex LB arrêté
-            }
-        }
+        // Quota de Codex : le dernier « token_count » de ses journaux de session (Codex LB, l'agrégateur de comptes, est
+        // arrêté depuis le 27/11/2026).
+        private Quota? QuotaCodex() => QuotaCodexJournaux();
 
-        // Ce que Codex peut encore réellement consommer, compte par compte. /api/usage/summary ne convient pas : il compte
-        // plein le 5 h d'un compte dont la fenêtre a expiré ou n'est plus rapportée, même quand sa semaine est presque
-        // vide ou qu'il est bloqué (07/11 : 83 % restants annoncés pour 0 utilisable). Ici :
-        // - semaine : crédits restants sur la capacité de tous les comptes utilisables (ni en pause ni désactivés) ;
-        // - 5 h : capacité des comptes dont la semaine n'est pas vide ; restant = 0 pour un compte bloqué (rate_limited,
-        //   quota_exceeded), sinon son 5 h restant (plein si non rapporté) plafonné par ce qui reste de sa semaine.
-        internal static Quota? QuotaCodexLb(String json)
-        {
-            using var doc = JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("accounts", out var comptes) || comptes.ValueKind != JsonValueKind.Array)
-            {
-                return null;
-            }
-
-            static Double? Nombre(JsonElement e, String nom) =>
-                e.TryGetProperty(nom, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
-            Double capCinq = 0, resteCinq = 0, capSemaine = 0, resteSemaine = 0;
-            foreach (var c in comptes.EnumerateArray())
-            {
-                var statut = c.TryGetProperty("status", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
-                if (statut is "paused" or "deactivated")
-                {
-                    continue;
-                }
-
-                var actif = statut == "active";
-                var semaine = Nombre(c, "capacityCreditsSecondary");
-                var semaineReste = Nombre(c, "remainingCreditsSecondary") ?? (actif ? semaine : 0);
-                if (semaine is { } cs)
-                {
-                    capSemaine += cs;
-                    resteSemaine += Math.Clamp(semaineReste ?? 0, 0, cs);
-                }
-                // Pro Lite : pas de plafond 5 h (fenêtre non rapportée) ; ses crédits 5 h, ceux que Codex LB lui prête, ne
-                // sont limités que par sa semaine, ce que fait le plafond ci-dessous.
-                if (Nombre(c, "capacityCreditsPrimary") is not { } cinq || semaineReste is <= 0)
-                {
-                    continue;
-                }
-
-                capCinq += cinq;
-                if (actif)
-                {
-                    resteCinq += Math.Clamp(Math.Min(Nombre(c, "remainingCreditsPrimary") ?? cinq, semaineReste ?? cinq), 0, cinq);
-                }
-            }
-            return new(capCinq > 0 ? 1 - resteCinq / capCinq : null, capSemaine > 0 ? 1 - resteSemaine / capSemaine : null);
-        }
-
-        // Sans Codex LB (Codex tel qu'installé) : les journaux les plus récents, chats archivés compris (l'archivage les sort
+        // Les journaux les plus récents, chats archivés compris (l'archivage les sort
         // de sessions\) et sans limite d'âge (une semaine entamée vaut encore ; une fenêtre passée se lit à 0 %).
         private static readonly String[] DossiersJournauxCodex = ["sessions", "archived_sessions"];
+
+        private static readonly String[] FenetresCodex = ["primary", "secondary"];
 
         private static Quota? QuotaCodexJournaux()
         {
@@ -301,11 +244,12 @@ namespace Loupedeck.TrinitePlugin
                 }
             }
 
-            if (meilleur is not { } lu)
-            {
-                return null;
-            }
+            return meilleur is { } lu ? QuotaCodexLimites(lu.Limites) : null;
+        }
 
+        // rate_limits d'un « token_count » → jauges 5 h et longue.
+        internal static Quota QuotaCodexLimites(JsonElement limites)
+        {
             // Chaque fenêtre reconnue à sa durée (window_minutes) : « primary » n'est pas toujours celle de 5 h (vue seule, d'une
             // semaine, 25/10). Sans part lue : inconnue, jamais 0 %.
             static Double? Fenetre(JsonElement limites, String nom, Int32 minutes, Boolean seule)
@@ -327,9 +271,22 @@ namespace Loupedeck.TrinitePlugin
             }
 
             Double? Duree(Int32 minutes, String parDefaut) =>
-                Fenetre(lu.Limites, "primary", minutes, parDefaut == "primary") ?? Fenetre(lu.Limites, "secondary", minutes, parDefaut == "secondary");
+                Fenetre(limites, "primary", minutes, parDefaut == "primary") ?? Fenetre(limites, "secondary", minutes, parDefaut == "secondary");
 
-            return new(Duree(300, "primary"), Duree(10080, "secondary"));
+            // Jauge longue : la semaine, sinon la plus longue fenêtre de plus de 5 h que Codex rapporte (forfait sans
+            // fenêtre de 5 h ni de semaine : une seule fenêtre de 30 jours, window_minutes 43200, vu le 14/12/2026).
+            Double? Longue()
+            {
+                if (Duree(10080, "secondary") is Double semaine) { return semaine; }
+                var autres = FenetresCodex
+                    .Select(n => limites.TryGetProperty(n, out var f) && f.ValueKind == JsonValueKind.Object
+                        && f.TryGetProperty("window_minutes", out var w) && w.ValueKind == JsonValueKind.Number && w.GetInt32() > 300
+                        ? (Nom: n, Minutes: w.GetInt32()) : (Nom: (String?)null, Minutes: 0))
+                    .Where(x => x.Nom is not null).OrderByDescending(x => x.Minutes).ToArray();
+                return autres.Length > 0 ? Fenetre(limites, autres[0].Nom!, autres[0].Minutes, false) : null;
+            }
+
+            return new(Duree(300, "primary"), Longue());
         }
 
         // État d'un chat Codex, suivi pas à pas dans son journal : seules les lignes ajoutées depuis la lecture précédente sont

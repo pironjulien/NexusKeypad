@@ -183,9 +183,6 @@ public sealed class JournalCodexTests
     }
 
     [Fact]
-    public void Delais_robustes() => Robustesse.Delais(Vrai);
-
-    [Fact]
     public void Lecteurs_robustes_aux_entrees_abimees() =>
-        Robustesse.Tout(Vrai, [Debut, Question, Fin, Reponse, Multi(), ReponseA(Item(0) + "," + Item(1)), Ordinaire, Citee], QuotaTests.Page);
+        Robustesse.Tout(Vrai, [Debut, Question, Fin, Reponse, Multi(), ReponseA(Item(0) + "," + Item(1)), Ordinaire, Citee], QuotaTests.PageApi);
 }

@@ -5,6 +5,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-14
+
+### Changed
+- Antigravity no longer needs a debugging port, and its character no longer asks to be restarted ("reconnect") when Antigravity was started by its own shortcut, by Windows or by an update. Its NexusKeypad plugin now carries a sidecar that Antigravity starts and stops itself: it lists the conversations, with their run state, through Antigravity's official Conversation API, and reads the usage summary its *Settings › Models* page shows, at most every 10 minutes or when you press the quota key. It uses the address and token Antigravity hands to its sidecars and never writes them anywhere.
+- Antigravity's keys work through Windows UI Automation, as a screen reader would, instead of its debugging port: opening a conversation, the *View Usage* menu, focusing the input before a paste, the voice memo state, and the selected model for the quota gauge. Antigravity is started as its own shortcut starts it.
+- Codex: the quota key opens Codex's official usage page, and a closed Codex is started by the official app only. Codex LB, the account aggregator, is no longer used.
+- Codex: on a plan without a 5-hour or weekly window, the long gauge shows the longest window Codex reports (30 days on its free plan) instead of staying empty.
+
+### Added
+- Claude: the connector listens to Claude Code's `Interrupt` event, so a turn stopped with Esc goes back to idle at once instead of being taken for a finished task.
+
+### Removed
+- Reading Antigravity's quota by opening its *Settings › Models* page, and everything that went through its debugging port 9227.
+
 ## [1.10.8] - 2026-12-13
 
 ### Fixed

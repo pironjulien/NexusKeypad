@@ -57,3 +57,7 @@ Per app:
 - Antigravity: activity hooks live in the plugin's root `hooks.json`; its Stop event plays the bundled completion
   note through the shared native program. The installer resolves the program path and migrates only former
   NexusKeypad global handlers. Use `disable` before removing the connector.
+  Its `nexus-keypad/pad` sidecar (enabled with the connector) publishes the conversation list and the usage summary to
+  `%USERPROFILE%\.nexus\trinite\api` through Antigravity's official API; no debugging port is used. Keypad shows
+  no conversation or quota for Antigravity: check that this sidecar is enabled in Antigravity's customizations and
+  that `antigravity-conversations.json` there is a few seconds old.

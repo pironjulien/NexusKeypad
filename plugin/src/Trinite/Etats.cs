@@ -28,7 +28,6 @@ namespace Loupedeck.TrinitePlugin
         private static readonly String DossierCodex = Path.Combine(Maison, ".codex");
         private static readonly String DossierRelais = Path.Combine(Maison, ".nexus", "relay", "v1");
         private static readonly TimeSpan Fenetre = TimeSpan.FromDays(3); // au-delà, une conversation n'est plus « active »
-        private static readonly System.Net.Http.HttpClient CodexLb = new() { Timeout = TimeSpan.FromSeconds(2) };
 
         private readonly ConcurrentDictionary<String, DateTime> _vues = ChargerVues(); // agent:id → dernier regard de l'utilisateur
         private Boolean _vuesChangees;
@@ -171,8 +170,7 @@ namespace Loupedeck.TrinitePlugin
         private readonly Process?[] _lancees = new Process?[3];
         private readonly DateTime[] _recherche = new DateTime[3];
         private readonly DateTime[] _vueLancee = new DateTime[3];
-        private DateTime _quotaAgyLu = QuotaAntigravity.Lu(); // dernière lecture réussie de sa page Settings › Models
-        private DateTime _quotaAgyEssai = DateTime.MinValue;
+        private DateTime _quotaAgyLu = QuotaAntigravity.Lu(); // heure du dernier relevé publié par le sidecar
         private String? _selectionCodex;
         private String? _selectionAgy;
         private Int64 _tour;
@@ -183,32 +181,25 @@ namespace Loupedeck.TrinitePlugin
         public Telephone Telephone { get; } = new();
 
 #if !POSTE
-        // Relevé forcé (pilote) : la page Settings › Models est ouverte un instant, comme au relevé automatique.
+        // Relevé forcé (pilote) : le sidecar relit le quota (au plus une fois par minute) ; attendu 70 s au plus.
         public Quota? ReleverAntigravity()
         {
-            if (!System.Threading.Monitor.TryEnter(Interface.Verrou, 5000))
+            var avant = this._quotaAgyLu;
+            QuotaAntigravity.Demander();
+            for (var i = 0; i < 70; i++)
             {
-                return null; // un geste ou un autre relevé occupe l'interface
+                if (QuotaAntigravity.Lire(out var lu, this._quotas[2]?.GroupeSelectionne) is { } quota && lu > avant)
+                {
+                    this._quotas[2] = quota;
+                    this._quotaAgyLu = lu;
+                    QuotaAntigravity.Garder(quota, lu);
+                    return quota;
+                }
+
+                System.Threading.Thread.Sleep(1000);
             }
 
-            Quota? quota;
-            try
-            {
-                quota = QuotaAntigravity.Lire(ouvrir: true);
-            }
-            finally
-            {
-                System.Threading.Monitor.Exit(Interface.Verrou);
-            }
-
-            if (quota is not null)
-            {
-                this._quotas[2] = quota;
-                this._quotaAgyLu = DateTime.UtcNow;
-                QuotaAntigravity.Garder(quota);
-            }
-
-            return quota;
+            return null;
         }
 
         // Dictée lancée par le pad : suivie dans son appli seulement, jusqu'à ce qu'elle s'arrête ; la touche reste rouge
@@ -263,7 +254,9 @@ namespace Loupedeck.TrinitePlugin
                     (false, false) => false,
                     _ => null, // une des deux pages n'a pas répondu
                 };
-            agy = this._dicteeIa == 2 && this.Lancee(2) ? Lu(Cdp.Evaluer(Cdp.PortAntigravity, Js.DicteeEnCours)) : false;
+            agy = this._dicteeIa == 2 && this.Lancee(2)
+                ? Uia.FenetrePrincipale(Processus[2]) is var f && f != IntPtr.Zero ? Uia.BoutonActif(f, Js.Arrets) : null
+                : false;
             var enCours = claude == true || codex == true || agy == true;
             var arreteLu = claude == false && codex == false && agy == false;
             if ((!enCours && arreteLu && DateTime.UtcNow - this._dicteeLancee > TimeSpan.FromSeconds(3))
@@ -351,9 +344,8 @@ namespace Loupedeck.TrinitePlugin
             // Appli fermée : 0 conversation affichée (pas d'infos d'une IA non lancée).
             var ouvertes = listes.Select((l, i) => ouverte[i] ? l.Count : 0).ToArray();
 
-            // Quotas : Claude par le fichier du plugin Nexus Pad, Codex par Codex LB (10 s ; sans lui, ses journaux),
-            // Antigravity par sa page Settings › Models (détails plus bas) ; la dernière valeur lue reste affichée entre
-            // deux lectures.
+            // Quotas : Claude par le fichier du plugin Nexus Pad, Codex par ses journaux de session, Antigravity par son
+            // sidecar (détails plus bas) ; la dernière valeur lue reste affichée entre deux lectures.
             // Chaque IA à part : l'échec de l'une ne prive pas les autres de leur lecture.
             void Quota(Int32 agent, Boolean maintenant, Func<Quota?> lire)
             {
@@ -389,40 +381,18 @@ namespace Loupedeck.TrinitePlugin
                 }
             }
             Quota(1, Connecteurs.EvenementsActifs("codex") && ouverte[1] && this._tour % 10 == 1, this.QuotaCodex);
-            // Antigravity : sa page Settings › Models, comme un humain (fenêtre ouverte seulement : sans elle, rien à lire).
-            // Lue sans rien toucher si l'utilisateur l'a ouverte (toutes les 20 s) ; ouverte un instant au plus tous les quarts
-            // d'heure, échecs compris (un essai toutes les 2 min refaisait l'appel de quota à Google, 25/10), poste déverrouillé. Antigravity devant : l'utilisateur sans rien toucher
-            // depuis 30 s ; derrière, sa page ne gêne personne et s'ouvre aussitôt (attendre 1 min d'inactivité ailleurs ne
-            // passait presque jamais en journée : quota de plus de 5 h, jauge vide, 24/10).
-            var agyDevant = premier == Processus[2];
-            var ouvrirAgy = !Verrouille() && this.SansGesteRecent() && (!agyDevant || Inactif() > TimeSpan.FromSeconds(30))
-                && DateTime.UtcNow - this._quotaAgyLu > TimeSpan.FromMinutes(15) && DateTime.UtcNow - this._quotaAgyEssai > TimeSpan.FromMinutes(15);
-            Quota(2, Connecteurs.EvenementsActifs("antigravity") && ouverte[2] && (ouvrirAgy || this._tour % 20 == 7), () =>
+            // Antigravity : le résumé de sa page Settings › Models, publié par le sidecar du connecteur (au plus toutes les
+            // 10 min, à la demande de la touche d'utilisation), relu ici toutes les 10 s.
+            Quota(2, Connecteurs.EvenementsActifs("antigravity") && this._tour % 10 == 7, () =>
             {
-                if (ouvrirAgy)
+                var quota = QuotaAntigravity.Lire(out var lu, this._quotas[2]?.GroupeSelectionne);
+                if (quota is not null && lu > this._quotaAgyLu)
                 {
-                    this._quotaAgyEssai = DateTime.UtcNow;
+                    this._quotaAgyLu = lu;
+                    QuotaAntigravity.Garder(quota, lu);
                 }
 
-                var ouvrir = ouvrirAgy && System.Threading.Monitor.TryEnter(Interface.Verrou);
-                try
-                {
-                    var quota = QuotaAntigravity.Lire(ouvrir);
-                    if (quota is not null)
-                    {
-                        this._quotaAgyLu = DateTime.UtcNow;
-                        QuotaAntigravity.Garder(quota);
-                    }
-
-                    return quota;
-                }
-                finally
-                {
-                    if (ouvrir)
-                    {
-                        System.Threading.Monitor.Exit(Interface.Verrou);
-                    }
-                }
+                return quota;
             });
             // Chaque groupe repart à zéro à son heure, même sans nouveau relevé (Antigravity fermé, ou relevé suivant dans un
             // quart d'heure) ; plus de 5 h sans relevé avec Antigravity ouvert (il a pu servir) : la valeur ne dit plus rien.

@@ -141,37 +141,37 @@ public sealed class EtatsTests
     }
 
     [Fact]
-    public void Cdp_Antigravity_ignore_onglets_web_externes()
+    public void Cdp_ne_choisit_que_la_page_principale_de_Codex()
     {
         using var liste = System.Text.Json.JsonDocument.Parse("""
             [
-              { "type": "page", "title": "Claude for Open Source", "url": "https://claude.com/contact-sales/claude-for-oss" },
-              { "type": "page", "title": "", "url": "data:text/html,loading" },
-              { "type": "page", "title": "Apercu local", "url": "http://localhost:3000/" },
-              { "type": "page", "title": "Tache - Documents - Antigravity", "url": "https://127.0.0.1:59367/c/abc" }
+              { "type": "page", "title": "Codex", "url": "app://-/index.html?initialRoute=%2Favatar-overlay" },
+              { "type": "page", "title": "Codex", "url": "app://-/index.html" }
             ]
             """);
-        var choisie = Cdp.SelectionnerPage(liste.RootElement, Cdp.PortAntigravity);
-        Vrai(choisie is { } p && p.GetProperty("url").GetString() == "https://127.0.0.1:59367/c/abc",
-            "page Antigravity locale choisie malgré l'onglet web externe et l'aperçu localhost devant");
+        Vrai(Cdp.SelectionnerPage(liste.RootElement) is { } p && p.GetProperty("url").GetString() == "app://-/index.html",
+            "page principale de Codex choisie");
+        using var antigravity = System.Text.Json.JsonDocument.Parse("""[{ "type": "page", "title": "Antigravity", "url": "http://127.0.0.1:60785/c/abc" }]""");
+        Vrai(Cdp.SelectionnerPage(antigravity.RootElement) is null, "page d'Antigravity jamais choisie : il n'est plus lu par son port");
+    }
 
-        using var uniquementExterne = System.Text.Json.JsonDocument.Parse("""
-            [
-              { "type": "page", "title": "Claude", "url": "https://claude.com/" }
-            ]
-            """);
-        Vrai(Cdp.SelectionnerPage(uniquementExterne.RootElement, Cdp.PortAntigravity) is null,
-            "aucune page locale : rien n'est sélectionné");
-
-        using var sansTitreAntigravity = System.Text.Json.JsonDocument.Parse("""
-            [
-              { "type": "page", "title": "Mon app", "url": "http://localhost:3000/" },
-              { "type": "page", "title": "Fenêtre sans suffixe", "url": "https://127.0.0.1:59367/onboarding" }
-            ]
-            """);
-        Vrai(Cdp.SelectionnerPage(sansTitreAntigravity.RootElement, Cdp.PortAntigravity) is { } h
-            && h.GetProperty("url").GetString() == "https://127.0.0.1:59367/onboarding",
-            "sans suffixe Antigravity, le serveur HTTPS 127.0.0.1 passe avant localhost");
+    [Fact]
+    public void Conversations_d_Antigravity_publiees_par_le_sidecar()
+    {
+        var maintenant = new DateTime(2026, 12, 14, 17, 0, 0, DateTimeKind.Utc);
+        var json = """
+            {"at":"2026-12-14T16:59:58Z","conversations":[
+              {"id":"682e8271-45ad-4769-87ce-9793e361e7b5","title":"G2A Refund","runState":"RUN_STATE_IDLE","updateTime":"2026-12-14T16:15:53.8Z"},
+              {"id":"","title":"sans id"},
+              {"id":"e3be5c90-6efa-4b40-964c-756ab896036e","title":"","runState":"RUN_STATE_RUNNING"}]}
+            """;
+        var lignes = Observateur.LignesAgy(json, maintenant);
+        Vrai(lignes is { Count: 2 } && lignes[0].Titre == "G2A Refund" && lignes[0].Activite == new DateTime(2026, 12, 14, 16, 15, 53, 800, DateTimeKind.Utc)
+            && lignes[1].Titre == "Antigravity" && lignes[1].Activite == DateTime.MinValue && !lignes[0].Selection,
+            "lignes lues, ligne sans identifiant écartée, titre vide remplacé");
+        Vrai(Observateur.LignesAgy(json, maintenant.AddSeconds(30)) is null, "publication de plus de 20 s : sidecar arrêté, les hooks seuls font foi");
+        Vrai(Observateur.LignesAgy("{}", maintenant) is null && Observateur.LignesAgy(null, maintenant) is null && Observateur.LignesAgy("x", maintenant) is null,
+            "publication absente ou illisible : rien");
     }
 
     [Fact]

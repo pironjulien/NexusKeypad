@@ -1,0 +1,7 @@
+{
+  "display_name": "NexusKeypad",
+  "description": "Publishes your Antigravity conversations and usage limits to the NexusKeypad pad, locally, through Antigravity's official conversation API.",
+  "command": "cmd.exe",
+  "args": ["/d", "/c", "..\\..\\scripts\\hook.cmd", "sidecar", "antigravity"],
+  "restart_policy": "on-failure"
+}

@@ -54,6 +54,9 @@ public static class Program
                     // Processus bref, sans fenêtre : le hook appelant a déjà rendu sa réponse JSON.
                     Son.Jouer(note);
                     return 0;
+                case ["sidecar", "antigravity"]:
+                    // Lancé et arrêté par Antigravity (sidecar du plugin nexus-keypad) : ne rend jamais la main seul.
+                    return SidecarAntigravity.Executer(Racine);
                 case ["logi-garder-allume", var journal]:
                     // Lancé par le plugin, par WMI, à l'extinction de l'écran (GarderAllume.cs).
                     return GarderAllume.Executer(journal);
@@ -385,6 +388,8 @@ public static class Program
                 return Outil(charge) == Choix && Texte(precedent["state"]) == "ask" ? null : "run";
             case "UserPromptSubmit" or "PreInvocation" or "PostInvocation":
                 return "run";
+            case "Interrupt":
+                return "repos"; // Claude : tour arrêté (Échap, refus, retour arrière), pas une tâche terminée
             case "StopFailure":
             {
                 var erreur = Texte(charge["error"], charge["error_type"]);
@@ -783,7 +788,7 @@ public static class Program
             {
                 var reponse = "";
                 etat = evenement == "SessionEnd" ? "end" : EtatPour(evenement, charge, precedent, out reponse);
-                if (evenement is "Stop" or "StopFailure" or "UserPromptSubmit" or "SessionEnd")
+                if (evenement is "Stop" or "StopFailure" or "Interrupt" or "UserPromptSubmit" or "SessionEnd")
                 {
                     attend = false; // le tour (re)part ou se termine : la fin attendue est décidée ici
                 }
