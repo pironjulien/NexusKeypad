@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.11.3] - 2026-12-15
+
+### Removed
+- The last traces of Codex LB, the account router abandoned on 2026-11-24: the privacy policy no longer mentions a local codex-lb on `127.0.0.1:2455` (Codex's quota comes from its session logs only), and two unused window lookups by title, written for its web app, are gone.
+
 ## [1.11.2] - 2026-12-14
 
 ### Fixed

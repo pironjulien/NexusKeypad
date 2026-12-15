@@ -602,7 +602,7 @@ namespace Loupedeck.TrinitePlugin
             var fenetre = Uia.FenetrePrincipale(Observateur.Processus[agent]);
             if (fenetre == IntPtr.Zero)
             {
-                // Rouverte par son lanceur (Codex : celui de Codex LB), Windows refusait le premier plan à ce lanceur :
+                // Rouverte par son lanceur, Windows refusait le premier plan à ce lanceur :
                 // la fenêtre reparaissait derrière l'appli d'avant (Claude, 24/10). Appli déjà lancée, cachée dans la zone
                 // de notification : sa fenêtre revient en moins de 3 s et le pad la passe devant lui-même.
                 // Un lancement de moins de 20 s (appui répété pendant un démarrage à froid, lien claude:// d'Ouvrir) n'est
@@ -947,7 +947,7 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        // Appli lancée par le pad : sa fenêtre arrive après quelques secondes (Codex passe par le lanceur de Codex LB),
+        // Appli lancée par le pad : sa fenêtre arrive après quelques secondes (Codex : activation de son paquet),
         // dans la taille qu'elle avait gardée ; agrandie dès qu'elle paraît, hors de la file des gestes (30 s au plus).
         private static void AgrandirALOuverture(Func<IntPtr> trouver)
         {

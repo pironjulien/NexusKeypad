@@ -200,13 +200,6 @@ namespace Loupedeck.TrinitePlugin
         [DllImport("user32.dll")]
         private static extern Boolean GetWindowRect(IntPtr h, out RECT r);
 
-        // Fenêtre visible d'un processus au titre exact (une appli web installée : « Codex LB » dans chrome) ; zéro si aucune.
-        public static IntPtr FenetreTitree(String processus, String titre) => Fenetres(processus).FirstOrDefault(h => Titre(h) == titre);
-
-        // Fenêtre dont le titre commence par ce texte (Codex LB : « Codex LB - 127.0.0.1 » depuis le 25/10).
-        public static IntPtr FenetreTitreDebut(String processus, String debut) =>
-            Fenetres(processus).FirstOrDefault(h => Titre(h).StartsWith(debut, StringComparison.Ordinal));
-
         // Adresse de la page d'une fenêtre de Chrome : la valeur de son document (UI Automation) ; null si illisible.
         public static String? AdresseDocument(IntPtr fenetre)
         {

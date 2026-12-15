@@ -12,7 +12,7 @@ namespace Loupedeck.TrinitePlugin
     using System.Text.Json;
     using System.Text.RegularExpressions;
 
-    // Codex : journaux de session, chats du relais, quotas par Codex LB.
+    // Codex : journaux de session, chats du relais, quotas par ses journaux.
     public sealed partial class Observateur
     {
         // Codex : index des noms (session_index.jsonl) + journaux de session ; chats du relais seulement s'ils sont actifs.
