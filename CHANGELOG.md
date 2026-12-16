@@ -5,6 +5,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-16
+
+### Changed
+- Codex no longer needs a debugging port: the keypad starts it as its own shortcut does (no `--remote-debugging-port`),
+  and an open Codex is never shown as needing a restart. Its conversations, states and quota already came from its
+  session logs, database and hooks; opening a conversation now goes only through Codex's official
+  `codex://threads/<id>` link, focusing its input through its official shortcut (Alt+L) and dictation through its
+  global dictation key.
+
+### Removed
+- Everything the keypad read or clicked in Codex's page through that port: the displayed conversation, the dictation
+  and voice-chat state, the microphone button, scrolling to the last message. Codex offers no official interface for
+  them, so the keypad follows the conversation it opened and the dictation it started with Codex's key. Nothing else on
+  the PC can drive Codex through the keypad any more.
+- The privacy policy and licence no longer mention debugging ports.
+
 ## [1.11.3] - 2026-12-15
 
 ### Removed
@@ -1234,7 +1250,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.8...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/pironjulien/NexusKeypad/compare/v1.11.3...v1.12.0
+[1.11.3]: https://github.com/pironjulien/NexusKeypad/compare/v1.11.2...v1.11.3
+[1.11.2]: https://github.com/pironjulien/NexusKeypad/compare/v1.11.1...v1.11.2
+[1.11.1]: https://github.com/pironjulien/NexusKeypad/compare/v1.11.0...v1.11.1
+[1.11.0]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.8...v1.11.0
 [1.10.8]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.7...v1.10.8
 [1.10.7]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.6...v1.10.7
 [1.10.6]: https://github.com/pironjulien/NexusKeypad/compare/v1.10.5...v1.10.6

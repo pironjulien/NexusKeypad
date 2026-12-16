@@ -7,8 +7,6 @@ namespace Loupedeck.TrinitePlugin
     using System.Globalization;
     using System.IO;
     using System.Linq;
-    using System.Net;
-    using System.Net.Http;
     using System.Reflection;
     using System.Runtime.InteropServices;
     using System.Text;
@@ -20,7 +18,8 @@ namespace Loupedeck.TrinitePlugin
     public sealed record PreparationLancement(EtatLancement Etat, String Detail);
 
     // Un seul lancement par IA. Les applications restent officielles ; aucune option de leurs raccourcis n'est modifiée.
-    // Les ports CDP ne sont considérés prêts qu'avec un processus propriétaire et une page de l'application attendue.
+    // Aucune n'est lancée avec un port de débogage : Codex est relu par ses journaux et sa base, Antigravity par le sidecar
+    // du connecteur.
     public static class Lanceurs
     {
         private const String ClaudeOfficiel = "AnthropicPBC.Claude_fnn82j28hfe8t!Claude";
@@ -29,8 +28,6 @@ namespace Loupedeck.TrinitePlugin
         private static readonly String[] Processus = ["claude", "ChatGPT", "Antigravity"];
         private static readonly Object[] Verrous = [new(), new(), new()];
         private static readonly String[] Erreurs = ["", "", ""];
-        private static readonly HttpClient Http = new(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false })
-        { Timeout = TimeSpan.FromSeconds(1) };
 
         public static String DerniereErreur(Int32 agent) => agent is >= 0 and < 3 ? Volatile.Read(ref Erreurs[agent]) : "unknown app";
 
@@ -64,7 +61,7 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        // N'arrête jamais une application. Une application ouverte sans son port reste à RELANCER.
+        // N'arrête jamais une application.
         public static Boolean Demarrer(Int32 agent)
         {
             if (agent is < 0 or > 2)
@@ -240,8 +237,7 @@ namespace Loupedeck.TrinitePlugin
             return LancerApplication(agent);
         }
 
-        // Activation normale d'une application existante, même si elle n'a pas son port. Aucun argument de connexion
-        // ajouté, aucune fermeture : son état reste RELANCER jusqu'à une vraie préparation ultérieure.
+        // Activation normale d'une application existante : aucun argument ajouté, aucune fermeture.
         public static Boolean Rappeler(Int32 agent)
         {
             if (agent is < 0 or > 2 || Preparer(agent).Etat is not (EtatLancement.Pret or EtatLancement.Masquee or EtatLancement.Relancer))
@@ -251,7 +247,7 @@ namespace Loupedeck.TrinitePlugin
 
             try
             {
-                return LancerApplication(agent, dejaOuverte: true);
+                return LancerApplication(agent);
             }
             catch (Exception ex)
             {
@@ -260,7 +256,7 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        private static Boolean LancerApplication(Int32 agent, Boolean dejaOuverte = false)
+        private static Boolean LancerApplication(Int32 agent)
         {
             if (agent == 0)
             {
@@ -269,7 +265,7 @@ namespace Loupedeck.TrinitePlugin
 
             if (agent == 1)
             {
-                return ActiverPaquet(CodexOfficiel, dejaOuverte ? "" : $"--remote-debugging-port={Cdp.PortCodex} --remote-debugging-address=127.0.0.1");
+                return ActiverPaquet(CodexOfficiel, "");
             }
 
             var exe = AntigravityExecutable();
@@ -402,7 +398,7 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        // Le propriétaire TCP est contrôlé avant de lire la liste CDP : une autre appli sur le même port ne vaut jamais « prêt ».
+        // Claude : son processus ; Codex : sa fenêtre visible ; Antigravity : la publication de son sidecar.
         public static Boolean Connecte(Int32 agent)
         {
             if (agent is not (1 or 2))
@@ -427,23 +423,7 @@ namespace Loupedeck.TrinitePlugin
                 return EtatAntigravity(FenetreVisible(processus), PublicationAgy());
             }
 
-            var port = Cdp.PortCodex;
-            var proprietaire = Proprietaire(port);
-            if (proprietaire is not Int32 id || !processus.Contains(id))
-            {
-                return new(EtatLancement.Relancer, "app is open without its own verified local debugging port");
-            }
-
-            try
-            {
-                var liste = Http.GetStringAsync($"http://127.0.0.1:{port}/json/list").GetAwaiter().GetResult();
-                return EtatPage(agent, port, liste, FenetreVisible(processus));
-            }
-            catch (Exception)
-            {
-                // Une lecture muette n'est pas une preuve d'absence du port : pas de demande de redémarrage sur timeout.
-                return new(EtatLancement.Erreur, "app owns its local port, but its connection could not be read; try again");
-            }
+            return EtatCodex(FenetreVisible(processus));
         }
 
         private static Boolean FenetreVisible(List<Int32> processus)
@@ -492,44 +472,11 @@ namespace Loupedeck.TrinitePlugin
             : fenetreVisible ? new(EtatLancement.Pret, "app connected through its sidecar")
             : new(EtatLancement.Masquee, "sidecar running; reopen the app window without restarting");
 
-        internal static PreparationLancement EtatPage(Int32 agent, Int32 port, String liste, Boolean fenetreVisible)
-        {
-            if (PageAttendue(agent, port, liste)) { return new(EtatLancement.Pret, "app connected"); }
-            try
-            {
-                using var doc = JsonDocument.Parse(liste);
-                // Fenêtre fermée dans la zone de notification : aucune cible, ou seulement l'écran de démarrage
-                // (page data: du logo) qu'Antigravity garde en arrière-plan.
-                if (!fenetreVisible && doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.EnumerateArray().All(page =>
-                    page.TryGetProperty("url", out var url) && url.GetString()?.StartsWith("data:", StringComparison.Ordinal) == true))
-                {
-                    return new(EtatLancement.Masquee, "local port verified; reopen the app window without restarting");
-                }
-
-                return new(EtatLancement.Relancer, "app owns its local port, but its expected page is missing");
-            }
-            catch (JsonException)
-            {
-                return new(EtatLancement.Erreur, "app connection returned an unreadable page list; try again");
-            }
-        }
-
-        internal static Boolean PageAttendue(Int32 agent, Int32 port, String liste)
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(liste);
-                return doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.EnumerateArray().Any(page =>
-                    page.TryGetProperty("type", out var type) && type.GetString() == "page"
-                    && page.TryGetProperty("webSocketDebuggerUrl", out var socket) && Uri.TryCreate(socket.GetString(), UriKind.Absolute, out var ws)
-                    && ws.Scheme == "ws" && ws.IsLoopback && ws.Port == port
-                    && page.TryGetProperty("url", out var url) && agent == 1 && url.GetString() == "app://-/index.html");
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
+        // Codex ouvert : relié dès que sa fenêtre est visible (rien à relancer : aucun port de débogage) ; ouvert sans fenêtre
+        // (zone de notification), sa fenêtre est seulement rouverte.
+        internal static PreparationLancement EtatCodex(Boolean fenetreVisible) =>
+            fenetreVisible ? new(EtatLancement.Pret, "app connected through its official interfaces")
+            : new(EtatLancement.Masquee, "app running; reopen its window without restarting");
 
         private static List<Int32> LireProcessus(Int32 agent)
         {
@@ -581,38 +528,6 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        // table IPv4 propriétaire (AF_INET, TCP_TABLE_OWNER_PID_LISTENER). Une écoute non locale est refusée.
-        private static Int32? Proprietaire(Int32 port)
-        {
-            var taille = 0;
-            _ = GetExtendedTcpTable(IntPtr.Zero, ref taille, false, 2, 3, 0);
-            var memoire = Marshal.AllocHGlobal(taille);
-            try
-            {
-                if (GetExtendedTcpTable(memoire, ref taille, false, 2, 3, 0) != 0)
-                {
-                    return null;
-                }
-
-                var nombre = Marshal.ReadInt32(memoire);
-                for (var i = 0; i < nombre; i++)
-                {
-                    var ligne = IntPtr.Add(memoire, 4 + i * 24);
-                    var numero = (UInt16)IPAddress.NetworkToHostOrder((Int16)Marshal.ReadInt32(ligne, 8));
-                    if (numero == port && (UInt32)Marshal.ReadInt32(ligne, 4) == 0x0100007f)
-                    {
-                        return Marshal.ReadInt32(ligne, 20);
-                    }
-                }
-
-                return null;
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(memoire);
-            }
-        }
-
         private static Boolean PaquetPresent(String identifiant)
         {
             var nombre = 0u;
@@ -641,9 +556,6 @@ namespace Loupedeck.TrinitePlugin
             fil.Start();
             return fil.Join(10000) && reussi;
         }
-
-        [DllImport("iphlpapi.dll")]
-        private static extern Int32 GetExtendedTcpTable(IntPtr table, ref Int32 taille, Boolean ordre, Int32 famille, Int32 classe, UInt32 reserve);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
         private static extern Int32 GetPackagesByPackageFamily(String famille, ref UInt32 nombre, IntPtr noms, ref UInt32 taille, IntPtr tampon);

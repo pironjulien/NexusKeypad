@@ -141,21 +141,6 @@ public sealed class EtatsTests
     }
 
     [Fact]
-    public void Cdp_ne_choisit_que_la_page_principale_de_Codex()
-    {
-        using var liste = System.Text.Json.JsonDocument.Parse("""
-            [
-              { "type": "page", "title": "Codex", "url": "app://-/index.html?initialRoute=%2Favatar-overlay" },
-              { "type": "page", "title": "Codex", "url": "app://-/index.html" }
-            ]
-            """);
-        Vrai(Cdp.SelectionnerPage(liste.RootElement) is { } p && p.GetProperty("url").GetString() == "app://-/index.html",
-            "page principale de Codex choisie");
-        using var antigravity = System.Text.Json.JsonDocument.Parse("""[{ "type": "page", "title": "Antigravity", "url": "http://127.0.0.1:60785/c/abc" }]""");
-        Vrai(Cdp.SelectionnerPage(antigravity.RootElement) is null, "page d'Antigravity jamais choisie : il n'est plus lu par son port");
-    }
-
-    [Fact]
     public void Conversations_d_Antigravity_publiees_par_le_sidecar()
     {
         var maintenant = new DateTime(2026, 12, 14, 17, 0, 0, DateTimeKind.Utc);

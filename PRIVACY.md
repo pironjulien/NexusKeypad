@@ -16,7 +16,7 @@ The Plugin reads data only to draw the keypad keys and to perform the action of 
 
 - **AI agent sessions**: conversation titles, states and timestamps from the local files of the apps you use
   (Claude Desktop: `%LOCALAPPDATA%\Claude-Data\…\claude-code-sessions` and its `config.json` to know the signed-in
-  account; Codex: `~/.codex` session index and logs; Antigravity: its sidebar, read through its local debugging port),
+  account; Codex: `~/.codex` session index and logs; Antigravity: its conversation list, published by its plugin's sidecar through Antigravity's own API),
   and the states written by the optional NexusKeypad plugin hooks in `~/.nexus/trinite`. Session identifiers, titles,
   states, event types and timestamps are used. Hook payloads may contain tool arguments or the last answer of a turn;
   the helper uses these to associate activity and distinguish a question from a finished turn, without storing the
@@ -78,8 +78,8 @@ The Plugin reads data only to draw the keypad keys and to perform the action of 
 
 ## Network
 
-The Plugin connects to `127.0.0.1` for the apps' local debugging ports, and to your phone
-through adb when reachable (see above). When a key opens a page, your browser connects to that page. The complete
+The Plugin uses no debugging port of the AI apps. It connects to your phone through adb when reachable (see above).
+When a key opens a page, your browser connects to that page. The complete
 NexusKeypad edition, distributed outside the Marketplace, contacts GitHub only when `get.ps1` installs or updates
 it; Marketplace editions are updated through Logitech. The Plugin has no analytics or data-collection endpoint
 and sends none of its session files, images or local diagnostics to the Developer.

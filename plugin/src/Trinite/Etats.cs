@@ -171,7 +171,6 @@ namespace Loupedeck.TrinitePlugin
         private readonly DateTime[] _recherche = new DateTime[3];
         private readonly DateTime[] _vueLancee = new DateTime[3];
         private DateTime _quotaAgyLu = QuotaAntigravity.Lu(); // heure du dernier relevé publié par le sidecar
-        private String? _selectionCodex;
         private String? _selectionAgy;
         private Int64 _tour;
         private (DateTime Ecrit, String? Compte) _compteClaude = (DateTime.MinValue, null);
@@ -230,7 +229,6 @@ namespace Loupedeck.TrinitePlugin
                 return false;
             }
 
-            Boolean? Lu(JsonElement? r) => r is { ValueKind: JsonValueKind.True } ? true : r is { ValueKind: JsonValueKind.False } ? false : null;
             Boolean? claude = false, codex = false, agy = false;
             try
             {
@@ -241,19 +239,8 @@ namespace Loupedeck.TrinitePlugin
                 claude = null; // illisible ce tour-ci
             }
 
-            codex = this._dicteeIa != 1 || !this.Lancee(1) ? false
-                : (Lu(Cdp.Evaluer(Cdp.PortCodex, Js.DicteeEnCours)),
-                   Cdp.PageOuverte(Cdp.PortCodex, Cdp.BulleVocaleCodex) switch
-                   {
-                       false => false, // pas de bulle : pas de chat vocal
-                       true => Lu(Cdp.Evaluer(Cdp.PortCodex, Js.DicteeEnCours, Cdp.BulleVocaleCodex)),
-                       null => null,
-                   }) switch
-                {
-                    (true, _) or (_, true) => true,
-                    (false, false) => false,
-                    _ => null, // une des deux pages n'a pas répondu
-                };
+            // Codex n'expose pas l'état de sa dictée : celle que le pad a lancée par sa touche officielle.
+            codex = this._dicteeIa == 1 && this.Lancee(1) && Gestes.DicteeCodexLancee;
             agy = this._dicteeIa == 2 && this.Lancee(2)
                 ? Uia.FenetrePrincipale(Processus[2]) is var f && f != IntPtr.Zero ? Uia.BoutonActif(f, Js.Arrets) : null
                 : false;
@@ -270,7 +257,8 @@ namespace Loupedeck.TrinitePlugin
 
         private readonly Object _verrouListes = new(); // lecture des journaux : jamais deux à la fois (caches partagés)
 
-        // La conversation affichée dans l'appli : titre de l'en-tête pour Claude, identifiant sélectionné pour les deux autres.
+        // La conversation affichée dans l'appli : titre de l'en-tête pour Claude, identifiant de la vue pour Antigravity. Codex
+        // n'expose la sienne par aucune interface officielle : null (sa lecture est suivie par son état de lecture, SuivreNonLusCodex).
         public String? ConversationAffichee(Int32 agent, Boolean relire = true)
         {
             if (agent == 0)
@@ -280,10 +268,10 @@ namespace Loupedeck.TrinitePlugin
 
             if (relire)
             {
-                this.LireCdp();
+                this.LireVues();
             }
 
-            return agent == 1 ? this._selectionCodex : this._selectionAgy;
+            return agent == 2 ? this._selectionAgy : null;
         }
 
 #endif
@@ -308,15 +296,10 @@ namespace Loupedeck.TrinitePlugin
             var premier = PremierPlan();
             if (this._tour % 3 == 1)
             {
-                this.LireCdp(); // listes d'interface toutes les 3 s : un aller-retour WebSocket chacune
+                this.LireVues(); // conversations d'Antigravity et sa vue toutes les 3 s
             }
 
             var ouverte = Enumerable.Range(0, Processus.Length).Select(this.Lancee).ToArray();
-            if (premier == Processus[1] && this._selectionCodex is not null)
-            {
-                this.MarquerVu(1, this._selectionCodex);
-            }
-
             this.SuivreNonLusCodex();
             var selAgy = this._selectionAgy;
             if (premier == Processus[2] && selAgy is not null)

@@ -254,54 +254,21 @@ public sealed class QuotaTests
             @"NexusClaude\plugins\nexus-keypad\hooks\quota.ts differs from claude-quota\nexuskeypad-quota\hooks\register.ts: copy it again.");
     }
 
-    // A debugging port that does not answer, one without the app's page, and a page whose socket is mute are told
-    // apart (Codex's port), on fake local servers only.
+    // 16/12/2026 : aucune appli n'est plus lancée ni lue par un port de débogage (Codex : ses journaux, sa base et ses
+    // raccourcis officiels ; Antigravity : le sidecar du connecteur). Le code du pad n'en ouvre ni n'en lit aucun.
     [Fact]
-    public void Lecture_CDP_distingue_port_injoignable_page_absente_et_script_muet()
+    public void Aucun_port_de_debogage_ouvert_ni_lu()
     {
-        var libre = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
-        libre.Start();
-        var portFerme = ((System.Net.IPEndPoint)libre.LocalEndpoint).Port;
-        libre.Stop();
-        Assert.Null(Cdp.Evaluer(portFerme, "1", out var issue, attente: 1));
-        Assert.Equal(IssueCdp.PortInjoignable, issue);
-
-        // A debugging port whose only targets are external web tabs: no Antigravity page to read.
-        Assert.Null(Servir("""[{"type":"page","url":"https://example.com/","webSocketDebuggerUrl":"ws://127.0.0.1:1/x"}]""",
-            port => Cdp.Evaluer(port, "1", out issue, attente: 1)));
-        Assert.Equal(IssueCdp.PageAbsente, issue);
-
-        // Its page is listed, but its socket does not answer.
-        Assert.Null(Servir($$"""[{"type":"page","url":"app://-/index.html","title":"Codex","webSocketDebuggerUrl":"ws://127.0.0.1:{{portFerme}}/x"}]""",
-            port => Cdp.Evaluer(port, "1", out issue, attente: 1)));
-        Assert.Equal(IssueCdp.SansResultat, issue);
-    }
-
-    // Serves one answer to /json/list on a free local port while lire runs.
-    private static T Servir<T>(String liste, Func<Int32, T> lire)
-    {
-        var serveur = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
-        serveur.Start();
-        try
+        String[] interdits = ["remote-debugging-port", "remote-debugging-address", "/json/list", "webSocketDebuggerUrl", "Runtime.evaluate"];
+        foreach (var fichier in Directory.EnumerateFiles(Path.Combine(Depot, "plugin", "src"), "*.cs", SearchOption.AllDirectories)
+            .Concat(Directory.EnumerateFiles(Path.Combine(Depot, "hook"), "*.cs", SearchOption.AllDirectories))
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
         {
-            var reponse = Task.Run(async () =>
+            var texte = File.ReadAllText(fichier);
+            foreach (var mot in interdits)
             {
-                using var client = await serveur.AcceptTcpClientAsync();
-                using var flux = client.GetStream();
-                var tampon = new Byte[4096];
-                _ = await flux.ReadAsync(tampon);
-                var corps = System.Text.Encoding.UTF8.GetBytes(liste);
-                await flux.WriteAsync(System.Text.Encoding.ASCII.GetBytes(
-                    $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {corps.Length}\r\nConnection: close\r\n\r\n"));
-                await flux.WriteAsync(corps);
-            });
-            var resultat = lire(((System.Net.IPEndPoint)serveur.LocalEndpoint).Port);
-            reponse.Wait(TimeSpan.FromSeconds(5));
-            return resultat;
-        }
-        finally
-        {
-            serveur.Stop();
+                Assert.False(texte.Contains(mot, StringComparison.Ordinal), $"{fichier} contient {mot}");
+            }
         }
     }
 

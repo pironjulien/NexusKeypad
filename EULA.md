@@ -43,9 +43,6 @@ sends a message, approves an action or submits anything on your behalf**: pasted
 unsent in the field. What it reads and writes is described in the
 [Privacy Policy](https://github.com/pironjulien/NexusKeypad/blob/main/PRIVACY.md).
 
-Some features use a local debugging port of the Codex and Antigravity apps (on `127.0.0.1` only). Any program on your
-computer can use such a port while it is open; do not enable it on a shared computer.
-
 ## 4. Third-party products and trademarks
 
 The Plugin works with third-party applications that you obtain and use under their own terms. The Developer does not

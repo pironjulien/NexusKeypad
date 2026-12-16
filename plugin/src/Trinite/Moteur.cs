@@ -997,7 +997,8 @@ namespace Loupedeck.TrinitePlugin
         {
             var liste = instantane.Conversations[agent];
             var devant = Observateur.PremierPlan() == Observateur.Processus[agent];
-            var affichee = devant ? this._observateur.ConversationAffichee(agent) : null;
+            // Codex ne dit pas quelle conversation il affiche : celle que le pad y a ouverte en dernier en tient lieu.
+            var affichee = devant ? this._observateur.ConversationAffichee(agent) ?? (agent == 1 ? this._ouverte[1] : null) : null;
             Boolean Montree(Conversation x) => (agent == 0 ? x.Titre : x.Id) == affichee;
             var ici = Array.FindIndex(liste, x => Montree(x) && x.Id == this._ouverte[agent]);
             ici = ici >= 0 ? ici : Array.FindIndex(liste, Montree);

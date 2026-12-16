@@ -215,7 +215,7 @@ and when one is missing the pad falls back to something useful instead of an emp
 flowchart LR
   subgraph Agents
     C[Claude Desktop<br/>session files + hooks]
-    X[Codex Desktop<br/>hooks + logs + CDP 9223]
+    X[Codex Desktop<br/>hooks + logs + shortcuts]
     A[Antigravity<br/>hooks + sidecar]
   end
   H[nexuskeypad-hook.exe<br/>shared native hook writer] --> S[(~/.nexus/trinite)]
@@ -239,7 +239,10 @@ flowchart LR
 - **Codex**: native lifecycle hooks bundled in its NexusKeypad plugin, subject to Codex's own review and trust,
   plus `~/.codex/session_index.jsonl` and `~/.codex/sessions/**/rollout-*.jsonl` for history, asynchronous questions
   and fallback. Quota: the last `token_count` of its logs (its 5-hour window, and its weekly one or, on a plan
-  without it, its longest window, such as 30 days). Conversations are opened through the app's debugging port 9223.
+  without it, its longest window, such as 30 days). No debugging port: a conversation opens through Codex's official
+  `codex://threads/<id>` link and dictation through its own global dictation key (`~/.codex/keybindings.json`). Codex
+  exposes neither the conversation it shows nor its dictation state, so the keypad follows the conversation it opened
+  and the dictation it started.
 - **Antigravity**: no debugging port. Its NexusKeypad plugin's hooks (`PreInvocation`, `PreToolUse`, `PostToolUse`,
   `Stop`) give the activity; the plugin's sidecar, which Antigravity itself starts and stops, lists the conversations
   through Antigravity's official Conversation API (`ConversationService`, the same as its built-in *conversations*
@@ -275,13 +278,8 @@ conversation states always take priority. This does not by itself prove micropho
 The **Live states** action in the *Trinity* group provides a separate NexusKeypad enable/disable command for each AI.
 
 One engine runs in Logitech Options+. The three connectors package each host's settings and diagnostics; they do not
-add three engines or MCP servers. The keypad prepares the required local app launch options automatically.
-
-> [!WARNING]
-> **Debugging port.** Opening a Codex conversation and dictating into it go through its Chromium debugging port, on
-> `127.0.0.1` only: the keypad starts the official app with its local connection (9223). A Codex already open without
-> it shows a restart arrow; use its key to finish setup, no shortcut needs to be edited. Anything listening on this port
-> can drive the app: do not enable it on a shared PC. Antigravity is no longer started with a debugging port.
+add three engines or MCP servers. No app is started with a debugging port: each is started as its own shortcut starts
+it, and nothing else on the PC can drive it through the keypad.
 
 ## Requirements
 
@@ -389,7 +387,7 @@ its own service under that app's privacy policy. See the [Privacy Policy](PRIVAC
 
 <details><summary><b>What is read, written and how to remove it</b></summary>
 
-- **Read**: the agents' local session files and logs, their windows (UI Automation), Codex's pages (debugging port),
+- **Read**: the agents' local session files and logs, their windows (UI Automation),
   Antigravity's conversation list and usage summary (its sidecar, through Antigravity's own API), the
   Windows audio, CPU and memory state; with a phone, its latest photo and its notification list over adb; the site
   key setting `~/.nexus/trinite/site.json` (and its image); the phone's Wi-Fi pairing note

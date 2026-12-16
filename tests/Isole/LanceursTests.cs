@@ -64,18 +64,12 @@ public sealed class LanceursTests
         Vrai(!Lanceurs.FinirEnArrierePlan(1, 1, 0), "Codex : jamais terminé");
     }
 
-    private static String Page(String url, String socket, String type = "page") => JsonSerializer.Serialize(new[] { new { url, type, webSocketDebuggerUrl = socket } });
-
     [Fact]
-    public void Page_attendue_de_Codex()
+    public void Etat_de_Codex_par_sa_fenetre_jamais_a_relancer()
     {
-        Vrai(Lanceurs.PageAttendue(1, 9223, Page("app://-/index.html", "ws://127.0.0.1:9223/devtools/page/1")), "page principale Codex reconnue");
-        Vrai(!Lanceurs.PageAttendue(1, 9223, Page("app://-/index.html?initialRoute=%2Favatar-overlay", "ws://127.0.0.1:9223/devtools/page/1")), "bulle Codex refusée");
-        Vrai(!Lanceurs.PageAttendue(1, 9223, Page("https://example.com", "ws://127.0.0.1:9223/devtools/page/1")), "navigateur quelconque refusé");
-        Vrai(!Lanceurs.PageAttendue(1, 9223, Page("app://-/index.html", "ws://example.com:9223/devtools/page/1")), "socket distant refusé");
-        Vrai(!Lanceurs.PageAttendue(1, 9223, Page("app://-/index.html", "ws://127.0.0.1:9227/devtools/page/1")), "autre port refusé");
-        Vrai(!Lanceurs.PageAttendue(1, 9223, Page("app://-/index.html", "ws://127.0.0.1:9223/devtools/page/1", "worker")), "worker refusé");
-        Vrai(!Lanceurs.PageAttendue(2, 9227, Page("http://localhost:12345/", "ws://127.0.0.1:9227/devtools/page/1")), "Antigravity n'est plus lu par son port");
+        // 16/12/2026 : Codex n'est plus lancé avec un port de débogage ; ouvert, il est relié, jamais « à relancer ».
+        Vrai(Lanceurs.EtatCodex(true).Etat == EtatLancement.Pret, "fenêtre visible : relié");
+        Vrai(Lanceurs.EtatCodex(false).Etat == EtatLancement.Masquee, "zone de notification : rouvrir sans relance");
     }
 
     [Fact]
@@ -93,17 +87,6 @@ public sealed class LanceursTests
                 Vrai(Lanceurs.EtatAntigravity(fenetre, age).Etat != EtatLancement.Relancer, "Antigravity n'est jamais à relancer pour le pad (plus de port de débogage)");
             }
         }
-    }
-
-    [Fact]
-    public void Etat_de_la_page_Codex_sans_faux_diagnostic()
-    {
-        Vrai(Lanceurs.EtatPage(1, 9223, "[ ]", false).Etat == EtatLancement.Masquee, "port connu sans fenêtre ni cible : rouvrir sans relance");
-        Vrai(Lanceurs.EtatPage(1, 9223, "[ ]", true).Etat != EtatLancement.Masquee, "fenêtre visible sans cible : jamais prête ni simplement masquée");
-        Vrai(Lanceurs.EtatPage(1, 9223, "{}", false).Etat != EtatLancement.Masquee, "réponse non liste : jamais prise pour une fenêtre fermée");
-        Vrai(Lanceurs.EtatPage(1, 9223, "broken", false).Etat == EtatLancement.Erreur, "liste illisible : erreur de lecture sans faux diagnostic de relance");
-        Vrai(Lanceurs.EtatPage(1, 9223, Page("https://example.com", "ws://127.0.0.1:9223/devtools/page/1"), false).Etat == EtatLancement.Relancer,
-            "page d'une autre origine : pas une simple fenêtre masquée");
     }
 
     [Fact]

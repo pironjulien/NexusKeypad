@@ -243,17 +243,17 @@ namespace Loupedeck.TrinitePlugin
             return sujets;
         }
 
-        private void LireCdp()
+        private void LireVues()
         {
             lock (this._verrouCdp)
             {
-                this.LireCdpSeul();
+                this.LireVuesSeul();
             }
         }
 
         private readonly Object _verrouCdp = new(); // le moteur et un geste : jamais une lecture ancienne sur une récente
 
-        private void LireCdpSeul()
+        private void LireVuesSeul()
         {
             // Antigravity : ses conversations par l'API officielle (publication du sidecar), la vue affichée et le modèle
             // choisi par UI Automation, sans son port de débogage (comme Relay : ses interfaces prévues seulement).
@@ -277,9 +277,6 @@ namespace Loupedeck.TrinitePlugin
                     QuotaAntigravity.Garder(choisi, this._quotaAgyLu);
                 }
             }
-
-            var codex = Connecteurs.EvenementsActifs("codex") ? Cdp.Evaluer(Cdp.PortCodex, Js.SelectionCodex) : null;
-            this._selectionCodex = codex is { ValueKind: JsonValueKind.String } s ? s.GetString() : null;
         }
 
         private static String? LireTexte(String fichier)

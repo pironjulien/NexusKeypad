@@ -26,9 +26,10 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        // Ouvre la conversation dans son appli : lien claude:// pour Claude, lien codex:// (sinon clic sur sa ligne par le
-        // port) pour Codex, appui UI Automation sur sa ligne pour Antigravity. Vrai si l'ID voulu est relu : document de
-        // Claude, sélection Codex ou adresse de la vue d'Antigravity.
+        // Ouvre la conversation dans son appli : lien claude:// pour Claude, lien officiel codex://threads/<id> pour Codex,
+        // appui UI Automation sur sa ligne pour Antigravity. Vrai si l'ID voulu est relu (document de Claude, adresse de la
+        // vue d'Antigravity) ; pour Codex, vrai dès que le lien est parti : Codex n'expose la conversation affichée par aucune
+        // interface officielle (ni port de débogage, ni arbre UI Automation de sa page).
         public static Boolean Ouvrir(Int32 agent, Conversation c)
         {
             if (c is null || String.IsNullOrEmpty(c.Id)) { return false; }
@@ -64,9 +65,6 @@ namespace Loupedeck.TrinitePlugin
 
                     return false;
                 case 1:
-                    // Lien officiel de l'appli (codex://threads/<id>) ; s'il n'aboutit pas (lien ignoré sous Windows,
-                    // openai/codex#30916), clic sur sa ligne par le port.
-                    Boolean Affichee() => Cdp.Evaluer(Cdp.PortCodex, Js.SelectionCodex, attente: 1)?.GetString() == c.Id;
                     if (Uia.FenetrePrincipale(Observateur.Processus[1]) == IntPtr.Zero)
                     {
                         Lances[1] = Environment.TickCount64; // Codex fermé : le lien le lance, Premier ne le relance pas
@@ -74,18 +72,7 @@ namespace Loupedeck.TrinitePlugin
 
                     Lancer("codex://threads/" + Uri.EscapeDataString(c.Id));
                     Premier(agent);
-                    if (Attendre(Affichee, 2000)) { return true; }
-                    if (Cdp.Evaluer(Cdp.PortCodex, Js.OuvrirCodex(c.Id)) is { ValueKind: System.Text.Json.JsonValueKind.True }
-                        && Attendre(Affichee, 2000)) { return true; }
-
-                    // Ni lien ni port : pour une conversation qui t'attend, le raccourci officiel « Chat suivant requérant
-                    // votre attention » (Ctrl+Alt+A), qui va aux non-lues et aux questions comme le pad (05/11, lot B).
-                    if (c.Alerte && Uia.FenetrePrincipale(Observateur.Processus[1]) is var codex && codex != IntPtr.Zero && GetForegroundWindow() == codex)
-                    {
-                        Touches(VK_CONTROL, VK_MENU, 0x41);
-                    }
-
-                    return false;
+                    return true;
                 default:
                     // Fenêtre fermée (dans la zone de notification) : rouverte d'abord ; sa ligne est attendue passivement avant
                     // l'appui unique.
@@ -120,13 +107,9 @@ namespace Loupedeck.TrinitePlugin
                     // encore affiché) n'arrête pas les passes suivantes : la conversation restait au milieu (25/10).
                     Uia.DescendreClaude(fenetre => encore() && GetForegroundWindow() == fenetre);
                 }
-                else if (agent == 1)
-                {
-                    Cdp.Evaluer(Cdp.PortCodex, Js.Descendre, attente: 1);
-                }
                 else
                 {
-                    return; // Antigravity ouvre la conversation choisie sur son dernier message
+                    return; // Codex et Antigravity ouvrent la conversation choisie sur son dernier message
                 }
 
                 Thread.Sleep(400);
@@ -372,21 +355,23 @@ namespace Loupedeck.TrinitePlugin
             return geste();
         }
 
-        // Codex : sa dictée par simple appui (touche de ~/.codex/keybindings.json, F13 posée par le connecteur), sinon son
-        // bouton micro par le port. La touche partie, jamais de clic en plus : deux micros ne s'ouvrent pas.
-        private static Boolean _dicteeCodexParTouche;
+        // Codex : sa dictée par sa touche officielle (~/.codex/keybindings.json, F13 posée par le connecteur), seule voie :
+        // Codex n'expose ni son bouton micro ni l'état de sa dictée (aucun port de débogage, aucun arbre UI Automation de sa
+        // page). L'état de la dictée de Codex est donc celui que le pad a lui-même lancé par cette touche.
+        // Dictée de Codex lancée par la touche du pad et pas encore arrêtée par elle.
+        public static Boolean DicteeCodexLancee { get; private set; }
 
         private static String? DicterCodex(IntPtr fenetre)
         {
             if (Connecteurs.CleDicteeCodex() is { } cle && Accelerateur(cle) is { } touches)
             {
                 var probleme = Raccourci(fenetre, touches);
-                _dicteeCodexParTouche = probleme is null;
+                DicteeCodexLancee = probleme is null;
                 return probleme;
             }
 
-            _dicteeCodexParTouche = false;
-            return Saisie(Cdp.PortCodex, Js.Cliquer(Js.MicroCodex));
+            DicteeCodexLancee = false;
+            return "touche de dictée de Codex introuvable (~/.codex/keybindings.json, posée par le connecteur)";
         }
 
         // « F13 », « Insert », « Ctrl+Shift+K »… (format de keybindings.json) → touches virtuelles ; null si inconnu.
@@ -456,19 +441,13 @@ namespace Loupedeck.TrinitePlugin
             var fenetre = GetForegroundWindow();
             var agent = Array.IndexOf(Observateur.Processus, Observateur.PremierPlan(fenetre));
             if (agent >= 0 && !Connecteurs.EvenementsActifs(Observateur.Agents[agent])) { return null; }
-            // Port muet (appli lancée sans lui) : le raccourci officiel qui met le curseur dans la saisie — Codex « Placer le
-            // curseur dans le chat principal » (Alt+L), Antigravity « Focus Input » (Ctrl+L) — pour un ajout seulement
-            // (vider le champ demande le port).
-            String? Port(Int32 port, Byte[] raccourci)
-            {
-                var p = Saisie(port, Js.PreparerSaisie(vide));
-                return p == PortMuet && !vide ? Raccourci(fenetre, raccourci) : p;
-            }
+            // Codex : son raccourci officiel « Placer le curseur dans le chat principal » (Alt+L), pour un ajout seulement : il
+            // n'expose pas le contenu de son champ, qui ne peut donc pas être vérifié vide.
 
             var probleme = agent != cible ? "l'appli devant n'est plus l'IA visée" : agent switch
             {
                 0 => AttendreEt(() => Uia.PreparerSaisieClaude(fenetre, vide)),
-                1 => Port(Cdp.PortCodex, [VK_MENU, 0x4C]),
+                1 => vide ? "le champ de Codex ne peut pas être vérifié vide" : Raccourci(fenetre, VK_MENU, 0x4C),
                 2 => Uia.PreparerSaisieAntigravity(fenetre, vide),
                 _ => "aucune appli d'IA au premier plan",
             };
@@ -495,41 +474,26 @@ namespace Loupedeck.TrinitePlugin
         }
 
         // Arrête la dictée en cours où qu'elle soit : vrai si une a été arrêtée, faux s'il n'y en avait aucune, null si une
-        // appli lancée ne répond pas (on ne sait pas). Codex : sa bulle de chat vocal, sinon sa page principale.
+        // appli lancée ne répond pas (on ne sait pas). Codex : la dictée lancée par la touche du pad.
         private static Boolean? ArreterDicteeOuverte()
         {
             // Un micro déjà ouvert doit toujours pouvoir être arrêté par ce geste explicite, même si le connecteur
             // a été désactivé entre-temps. Seul le démarrage d'une nouvelle dictée respecte ensuite sa désactivation.
             Boolean Lancee(Int32 agent) => Process.GetProcessesByName(Observateur.Processus[agent]).Length > 0;
-            Boolean? Clic(String? url = null)
-            {
-                var resultat = Cdp.Evaluer(Cdp.PortCodex, Js.Cliquer(Js.Arrets), url)?.GetString();
-                if (resultat is null) { return null; }
-                if (resultat != "ok") { return false; }
-                return Uia.ConfirmerEtat(() => DicteeObservee(1), false) ? true : null;
-            }
             // Dictée de Codex lancée par sa touche globale : la même touche l'arrête, où que soit l'utilisateur.
-            if (_dicteeCodexParTouche && Lancee(1) && DicteeObservee(1) != false
-                && Connecteurs.CleDicteeCodex() is { } cle && Accelerateur(cle) is { } touches)
+            if (DicteeCodexLancee && !Lancee(1))
             {
-                Touches(touches);
-                _dicteeCodexParTouche = false;
-                return Uia.ConfirmerEtat(() => DicteeObservee(1), false) ? true : null;
+                DicteeCodexLancee = false; // Codex fermé : sa dictée aussi
             }
 
-            var codex = !Lancee(1) ? false
-                : Cdp.PageOuverte(Cdp.PortCodex, Cdp.BulleVocaleCodex) switch
-                {
-                    null => null,
-                    true when Clic(Cdp.BulleVocaleCodex) is var bulle && bulle != false => bulle,
-                    _ => Clic(),
-                };
-            if (codex == true)
+            if (DicteeCodexLancee && Connecteurs.CleDicteeCodex() is { } cle && Accelerateur(cle) is { } touches)
             {
+                Touches(touches);
+                DicteeCodexLancee = false;
                 return true;
             }
 
-            var inconnue = codex is null;
+            var inconnue = false;
             if (Lancee(2))
             {
                 if (Uia.Cliquer(Observateur.Processus[2], Js.Arrets))
@@ -553,9 +517,6 @@ namespace Loupedeck.TrinitePlugin
 
         private static Boolean? DicteeObservee(Int32 agent)
         {
-            Boolean? Lire(Int32 port, String? url = null) => Cdp.Evaluer(port, Js.DicteeEnCours, url, attente: 1) is { } lu
-                ? lu.ValueKind == System.Text.Json.JsonValueKind.True ? true
-                    : lu.ValueKind == System.Text.Json.JsonValueKind.False ? false : null : null;
             try
             {
                 if (agent == 0) { return Uia.DicteeClaudeObservee(); }
@@ -564,30 +525,9 @@ namespace Loupedeck.TrinitePlugin
                     // Son bouton d'arrêt relu par UI Automation (enregistrement en cours).
                     return Uia.FenetrePrincipale(Observateur.Processus[2]) is var f && f != IntPtr.Zero ? Uia.BoutonActif(f, Js.Arrets) : null;
                 }
-                if (agent != 1) { return null; }
-                var principale = Lire(Cdp.PortCodex);
-                var bulle = Cdp.PageOuverte(Cdp.PortCodex, Cdp.BulleVocaleCodex) switch
-                {
-                    false => false,
-                    true => Lire(Cdp.PortCodex, Cdp.BulleVocaleCodex),
-                    _ => null,
-                };
-                return (principale, bulle) switch
-                {
-                    (true, _) or (_, true) => true,
-                    (false, false) => false,
-                    _ => null,
-                };
+                return agent == 1 ? DicteeCodexLancee : null;
             }
             catch (Exception) { return null; }
-        }
-
-        private const String PortMuet = "port de débogage muet";
-
-        private static String? Saisie(Int32 port, String js, String? url = null)
-        {
-            var r = Cdp.Evaluer(port, js, url);
-            return r?.GetString() is "ok" ? null : r?.GetString() ?? PortMuet;
         }
 
         // Met l'appli au premier plan, en plein écran, ou la lance si elle est fermée.
