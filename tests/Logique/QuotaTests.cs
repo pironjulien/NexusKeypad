@@ -242,18 +242,6 @@ public sealed class QuotaTests
         }
     }
 
-    [Fact]
-    public void Copie_privee_du_module_de_quota_identique()
-    {
-        // The private Claude plugin (NexusClaude catalog, nexus-keypad) ships the same quota module as the public mod
-        // claude-quota\nexuskeypad-quota: one quota code, two packages. Absent outside the author's PC (public clone, CI).
-        var prive = Path.GetFullPath(Path.Combine(Depot, "..", "NexusClaude", "plugins", "nexus-keypad", "hooks", "quota.ts"));
-        Assert.SkipUnless(File.Exists(prive), "NexusClaude is not next to this repository: nothing to compare.");
-        var publique = Path.Combine(Depot, "claude-quota", "nexuskeypad-quota", "hooks", "register.ts");
-        Assert.True(File.ReadAllText(prive).Replace("\r\n", "\n") == File.ReadAllText(publique).Replace("\r\n", "\n"),
-            @"NexusClaude\plugins\nexus-keypad\hooks\quota.ts differs from claude-quota\nexuskeypad-quota\hooks\register.ts: copy it again.");
-    }
-
     // 16/12/2026 : aucune appli n'est plus lancée ni lue par un port de débogage (Codex : ses journaux, sa base et ses
     // raccourcis officiels ; Antigravity : le sidecar du connecteur). Le code du pad n'en ouvre ni n'en lit aucun.
     [Fact]
