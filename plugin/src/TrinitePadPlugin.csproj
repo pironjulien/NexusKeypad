@@ -84,7 +84,7 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(Edition)' != 'Poste'">
-    <PackageReference Include="Tomlyn" Version="2.11.1" />
+    <PackageReference Include="Tomlyn" Version="2.11.2" />
   </ItemGroup>
 
   <PropertyGroup Condition="'$(Edition)' == 'Complete'">

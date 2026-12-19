@@ -24,7 +24,7 @@
     <Compile Include="..\..\plugin\src\Trinite\*.cs" Link="Plugin\%(Filename)%(Extension)" />
     <Compile Include="..\..\plugin\src\Helpers\PluginLog.cs" Link="Plugin\PluginLog.cs" />
     <PackageReference Include="FsCheck" Version="3.6.0" />
-    <PackageReference Include="Tomlyn" Version="2.11.1" />
+    <PackageReference Include="Tomlyn" Version="2.11.2" />
     <!-- The key previews (planches) are drawn by apercu, built with these tests and run by them (its output folder
          carries its target framework, the one in apercu\apercu.csproj). -->
     <ProjectReference Include="..\..\apercu\apercu.csproj" ReferenceOutputAssembly="false" />
