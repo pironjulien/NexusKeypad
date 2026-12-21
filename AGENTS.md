@@ -33,5 +33,10 @@
   not change them without the user's request.
 - The pad staying lit while the PC screen is off is wanted: never "fix" it.
 - The pixel-art heads stay; no key, row or pad behaviour is added or replaced without the user's explicit request.
+- The keypad's purpose is the key that blinks when an AI waits for the user, above all while the PC screen is off: judge
+  changes on that. Rejected (2026-12-22), not to be proposed again: the quota's consumption pace (it depends on the
+  model and the plan) and approve/deny keys (three AIs share the pad: no free key).
+- Logi Options+ 3.10 refused 1.12.1, then 1.12.2, until the user approved each in Options+: group fixes into few
+  releases. The installer says when it is missing (exit code 3); never approve without the user's yes for that version.
 - Logitech's only developer channel is its Discord (https://discord.com/invite/etJCPZytHg); the `Logitech/actions-sdk`
   issues are closed. Posts there are prepared to the last detail and sent by the user.
