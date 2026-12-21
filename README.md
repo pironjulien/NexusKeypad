@@ -97,6 +97,11 @@ update. To remove it (plugin, live states and keys; Logi Options+ is left alone)
 powershell -NoProfile -ExecutionPolicy Bypass -File .\get.ps1 -Remove
 ```
 
+If the keypad shows only yellow triangles, Logi Options+ (3.10 and later) is waiting for you to approve NexusKeypad, a
+plugin from outside its Marketplace: open Logi Options+, choose the MX Keypad, customize its keys, open the list of all
+actions (top right), choose **NexusKeypad** and approve it. The installer says so (exit code 3) and never approves it
+for you.
+
 </details>
 
 **Updates.** The plugin never updates itself: `get.ps1`, run again by you, the NexusSystem app or an AI, installs the

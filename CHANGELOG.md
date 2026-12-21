@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.12.2] - 2026-12-21
+
+### Fixed
+- The installer no longer announces NexusKeypad as installed when Logi Options+ has not loaded it. Logi Options+ 3.10 asks you to approve a plugin from outside its Marketplace, and shows yellow triangles on every key until then: the installer now checks that the plugin really loaded and, if your approval is missing, gives the steps and ends with exit code 3. It never approves it for you.
+- An AI's session lock is always given back: Windows can refuse its deletion for a moment too, and the next events of that session were then held up to 20 seconds and lost.
+
 ## [1.12.1] - 2026-12-21
 
 ### Fixed
@@ -1260,7 +1266,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.1...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.2...HEAD
+[1.12.2]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/pironjulien/NexusKeypad/compare/v1.11.3...v1.12.0
 [1.11.3]: https://github.com/pironjulien/NexusKeypad/compare/v1.11.2...v1.11.3

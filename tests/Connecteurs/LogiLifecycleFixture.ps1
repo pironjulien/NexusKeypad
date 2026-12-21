@@ -7,7 +7,7 @@ $tokens = $null
 $errors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile($Installer, [ref]$tokens, [ref]$errors)
 if ($errors.Count) { throw 'Installer does not parse.' }
-foreach ($name in 'Get-LogiPluginRuntime', 'Get-LogiPluginProcesses', 'Wait-LogiPluginService', 'Stop-Logi', 'Start-Logi', 'Get-Profile', 'Get-KeypadProfiles', 'Get-KeysState', 'Install-NexusKeypad') {
+foreach ($name in 'Get-LogiPluginRuntime', 'Get-LogiPluginProcesses', 'Wait-LogiPluginService', 'Stop-Logi', 'Start-Logi', 'Wait-PluginLoad', 'Get-Profile', 'Get-KeypadProfiles', 'Get-KeysState', 'Install-NexusKeypad') {
     $definition = @($ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $true) | Where-Object Name -eq $name)
     if ($definition.Count -ne 1) { throw "Expected one function $name." }
     . ([scriptblock]::Create($definition[0].Extent.Text))
@@ -16,6 +16,7 @@ function Assert([bool]$Value, [string]$Message) { if (-not $Value) { throw $Mess
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
 $env:TEMP = $Root
 $env:TMP = $Root
+$env:USERPROFILE = Join-Path $Root 'user'
 $env:ProgramFiles = Join-Path $Root 'program-files'
 $serviceDirectory = Join-Path $env:ProgramFiles 'Logi\LogiPluginService'
 New-Item -ItemType Directory -Force -Path $serviceDirectory | Out-Null
@@ -87,16 +88,26 @@ function Invoke-CimMethod([string]$ClassName, [string]$MethodName, [hashtable]$A
     if ($Case -eq 'copy-failed-new') { Assert (-not (Test-Path -LiteralPath $Target)) 'Partial first installation must be removed before restart.' }
     $script:events.Add('start')
     if ($Case -notin 'start-refused', 'start-unconfirmed') { $script:running = $true; $script:started = $true }
+    # What the started service leaves: the plugin's own state once loaded, or Logi's log of a plugin it did not load.
+    if ($Case -eq 'approval-needed') { WriteText (Join-Path $Logi 'Logs\plugin_logs\Disabled.log') "2026-12-21T23-07-42-722 |   2 | INFO  | Plugin 'NexusKeypad' enabled 'False' version '9.9.9' loaded from 'C:\x' in 166 ms`n" }
+    elseif ($Case -ne 'load-unconfirmed') { WriteText (Join-Path $env:USERPROFILE '.nexus\status\keypad.json') '{"product":"keypad","version":"9.9.9","state":"idle"}' }
     return [pscustomobject]@{ ReturnValue = $(if ($Case -eq 'start-refused') { 5 } else { 0 }); ProcessId = 4236 }
 }
-function Say([string]$Text, [string]$Color = 'Gray') { }
+$script:said = [Collections.Generic.List[string]]::new()
+function Say([string]$Text, [string]$Color = 'Gray') { $script:said.Add($Text) }
+function WriteText([string]$Path, [string]$Text) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
+    [IO.File]::WriteAllText($Path, $Text)
+}
 function Set-Connectors([string]$Hook) { return 'isolated fixture' }
 # These wrappers only reduce the assertion wait to zero in the negative fixtures. The production functions above
 # remain unchanged; no fixture can wait for or control a real process because every provider is isolated here.
 $stop = ${function:Stop-Logi}
 $start = ${function:Start-Logi}
+$load = ${function:Wait-PluginLoad}
 function Stop-Logi { & $stop -TimeoutSeconds 0 -QuietSeconds 0 }
 function Start-Logi { & $start -TimeoutSeconds 0 }
+function Wait-PluginLoad([string]$Version, [datetime]$Since) { & $load $Version $Since -TimeoutSeconds 0 }
 $Plugin = 'NexusKeypad'
 $Sandbox = $false
 $Pack = $true
@@ -108,21 +119,35 @@ if ($Case -in 'copy-failed-existing', 'rollback-failed') {
     [IO.File]::WriteAllText((Join-Path $Target 'bin\NexusKeypadPlugin.dll'), 'previous complete package')
 }
 $Results = [ordered]@{}
+# Left by an earlier version, before this installation: neither a proof of loading nor of refusal.
+WriteText (Join-Path $env:USERPROFILE '.nexus\status\keypad.json') '{"product":"keypad","version":"9.9.9","state":"idle"}'
+WriteText (Join-Path $Logi 'Logs\plugin_logs\Disabled.log') "Plugin 'NexusKeypad' enabled 'False' version '9.9.9'"
+foreach ($old in (Join-Path $env:USERPROFILE '.nexus\status\keypad.json'), (Join-Path $Logi 'Logs\plugin_logs\Disabled.log')) { [IO.File]::SetLastWriteTimeUtc($old, [DateTime]::UtcNow.AddHours(-1)) }
 $fixture = Join-Path $Root 'fixture\bin'
 New-Item -ItemType Directory -Force -Path $fixture | Out-Null
 [IO.File]::WriteAllText((Join-Path $fixture 'NexusKeypadPlugin.dll'), 'isolated package, never loaded')
+WriteText (Join-Path $Root 'fixture\metadata\LoupedeckPackage.yaml') "name: NexusKeypad`nversion: 9.9.9`n"
 $env:NEXUS_KEYPAD_SOURCE = Join-Path $Root 'fixture.lplug4'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory((Split-Path $fixture), $env:NEXUS_KEYPAD_SOURCE)
 $work = Join-Path ([IO.Path]::GetTempPath()) "nexuskeypad-$PID"
 Assert ($work.StartsWith([IO.Path]::GetFullPath($Root) + '\', [StringComparison]::OrdinalIgnoreCase)) 'The installer work folder must remain inside this fixture.'
 $failure = $null
-try { $null = Install-NexusKeypad } catch { $failure = $_.Exception.Message }
-if ($Case -in 'success', 'agent-restart', 'agent-restart-ignores-stop') {
+$code = $null
+try { $code = Install-NexusKeypad } catch { $failure = $_.Exception.Message }
+if ($Case -in 'success', 'agent-restart', 'agent-restart-ignores-stop', 'approval-needed', 'load-unconfirmed') {
     Assert (-not $failure) "Isolated successful installation failed: $failure"
     Assert (Test-Path -LiteralPath (Join-Path $Target 'bin\NexusKeypadPlugin.dll')) 'Successful copy is absent.'
     $expected = switch ($Case) { 'agent-restart' { 'stop,stop,copy,start' } 'agent-restart-ignores-stop' { 'stop,stop,stop,copy,start' } default { 'stop,copy,start' } }
     Assert (($script:events -join ',') -ceq $expected) "Cooperative stops ($expected) must precede copy and one detached start."
+    $told = $script:said -join "`n"
+    if ($Case -eq 'approval-needed') {
+        Assert ($code -eq 3 -and $Results['Plugin'] -match 'approval') "A plugin Logi did not load must not be announced as done (code $code, $($Results['Plugin']))."
+        Assert ($told -match 'Approuver et charger') 'The steps to approve it must be given.'
+    } else {
+        Assert ($code -eq 0 -and $Results['Plugin'] -ceq 'installed') "Unexpected end: code $code, $($Results['Plugin'])."
+        Assert (($told -match 'did not confirm') -eq ($Case -eq 'load-unconfirmed')) 'An unconfirmed loading, and only that, must be said.'
+    }
 } else {
     $pattern = switch ($Case) {
         'bad-signature' { 'no valid Logitech signature' }

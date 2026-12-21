@@ -712,6 +712,30 @@ public static class Program
         return false;
     }
 
+    // Rend le verrou. Sa suppression aussi est parfois refusée un instant, quand un autre appel tente de le créer : laissé
+    // là, il faisait attendre les événements suivants 20 s puis les perdait. Réessayée, 1 s au plus ; ne lève jamais.
+    public static bool LibererVerrou(string verrou, Action<string>? supprimer = null, Action<int>? pause = null)
+    {
+        for (var essai = 1; ; essai++)
+        {
+            try
+            {
+                (supprimer ?? File.Delete)(verrou);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (essai >= RefusVerrou)
+                {
+                    Loupedeck.TrinitePlugin.JournalHook.Ecrire("WARN", "verrou de session non rendu : " + Loupedeck.TrinitePlugin.JournalHook.Cause(ex));
+                    return false;
+                }
+
+                (pause ?? Thread.Sleep)(20);
+            }
+        }
+    }
+
     // Écrit l'état sous son verrou ; ignore un événement parti avant celui déjà noté. Renvoie true uniquement
     // lorsqu'un nouveau Stop terminal Claude/AGY justifie sa note. La lecture/écriture seule ne joue aucun son.
     public static bool Noter(string agent, string evenement, JsonObject charge, double debut, string? racine = null) =>
@@ -866,13 +890,7 @@ public static class Program
         }
         finally
         {
-            try
-            {
-                File.Delete(verrou);
-            }
-            catch (Exception)
-            {
-            }
+            LibererVerrou(verrou);
         }
     }
 }

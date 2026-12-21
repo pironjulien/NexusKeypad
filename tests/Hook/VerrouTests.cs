@@ -49,7 +49,21 @@ public sealed class VerrouTests : IDisposable
         Assert.True(NexusKeypad.Hook.Program.PrendreVerrou(this.Verrou, pause: _ => { }));
     }
 
+    // Found by the race below: the deletion is refused too, now and then. The lock left behind blocked the session.
+    [Fact]
+    public void Une_suppression_refusee_un_instant_est_reessayee()
+    {
+        var (essais, pauses) = (0, 0);
+        Assert.True(NexusKeypad.Hook.Program.LibererVerrou(this.Verrou, _ =>
+        {
+            if (++essais < 3) { throw new UnauthorizedAccessException(); }
+        }, _ => pauses++));
+        Assert.Equal((3, 2), (essais, pauses));
+        Assert.False(NexusKeypad.Hook.Program.LibererVerrou(this.Verrou, _ => throw new IOException(), _ => { }));
+    }
+
     // The real race, on real files: before the fix, about 4 % of the creations were refused and the call was lost.
+    // A real pause, short: with none, the 50 tries allowed for a refusal passed in microseconds, unlike the hook's second.
     [Fact]
     public async Task Des_appels_simultanes_ne_se_perdent_plus()
     {
@@ -58,11 +72,11 @@ public sealed class VerrouTests : IDisposable
         {
             for (var i = 0; i < 200; i++)
             {
-                Assert.True(NexusKeypad.Hook.Program.PrendreVerrou(this.Verrou, pause: _ => Thread.Yield()));
+                Assert.True(NexusKeypad.Hook.Program.PrendreVerrou(this.Verrou, pause: _ => Thread.Sleep(1)));
                 if (Interlocked.Increment(ref dedans) != 1) { Interlocked.Increment(ref ensemble); }
                 Interlocked.Increment(ref pris);
                 Interlocked.Decrement(ref dedans);
-                File.Delete(this.Verrou);
+                Assert.True(NexusKeypad.Hook.Program.LibererVerrou(this.Verrou, pause: _ => Thread.Sleep(1)));
             }
         }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
         Assert.Equal((800, 0), (pris, ensemble));

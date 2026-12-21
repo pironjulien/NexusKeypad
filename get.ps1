@@ -15,8 +15,9 @@
 # Run this installer again to update.
 #   -Keys yes|no   place the keys without asking (yes) or leave them to drag in Logi Options+ (no)
 #   -KeysOnly      only place the keys of the plugin already installed (nothing downloaded); nothing if already placed
-# NEXUS_PACK=1 (the Nexus pack, get-nexus.ps1): no question, no wait, no window, keys left to place by hand; exit code
-# 0 on success; a last "NEXUS_PACK_RESULT ..." line.
+# NEXUS_PACK=1 (the Nexus pack, get-nexus.ps1): no question, no window, keys left to place by hand; exit code 0 on
+# success; a last "NEXUS_PACK_RESULT ..." line.
+# Exit code 3: installed, but Logi Options+ waits for your approval before loading it (the steps are printed).
 # For tests only: NEXUS_KEYPAD_SOURCE (a local .lplug4 instead of the latest release) and NEXUS_KEYPAD_LOGI (another
 # Logi Plugin Service data folder; the real service is then never stopped or started). A local package aimed at the real
 # Logi folder is refused (a test that lost its test folder must not install for real) unless -Real is given.
@@ -283,6 +284,30 @@ function Start-Logi([int]$TimeoutSeconds = 30) {
     Wait-LogiPluginService $runtime $false $TimeoutSeconds $script:LogiStoppedProcessIds
 }
 
+function Wait-PluginLoad([string]$Version, [datetime]$Since, [int]$TimeoutSeconds = 30) {
+    # Did the plugin service load this version, started after $Since (UTC)? 'loaded': the plugin wrote its own state
+    # (EtatPlugin.cs). 'approval': the service refused it. Logi Options+ 3.10 loads a plugin from outside its Marketplace
+    # only once the user approved it (21/12/2026: an update announced as installed, the keypad showing only yellow
+    # triangles). Approving is the user's decision: never done here. 'unknown': neither was seen in time.
+    if ($Sandbox) { return 'loaded' } # a test folder: no service to load it
+    $state = Join-Path $env:USERPROFILE '.nexus\status\keypad.json'
+    $refused = Join-Path $Logi 'Logs\plugin_logs\Disabled.log'
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    do {
+        try {
+            if ((Test-Path -LiteralPath $state) -and [IO.File]::GetLastWriteTimeUtc($state) -ge $Since -and
+                ([IO.File]::ReadAllText($state) | ConvertFrom-Json).version -ceq $Version) { return 'loaded' }
+            if ((Test-Path -LiteralPath $refused) -and [IO.File]::GetLastWriteTimeUtc($refused) -ge $Since) {
+                $stream = [IO.File]::Open($refused, 'Open', 'Read', 'ReadWrite, Delete') # the service may still hold it
+                try { $text = (New-Object IO.StreamReader($stream)).ReadToEnd() } finally { $stream.Dispose() }
+                if ($text -match "Plugin '$Plugin' enabled 'False' version '$([regex]::Escape($Version))'") { return 'approval' }
+            }
+        } catch { Write-Verbose "Plugin state being written: $($_.Exception.Message)" }
+        if ([DateTime]::UtcNow -ge $deadline) { return 'unknown' }
+        Start-Sleep -Milliseconds 500
+    } while ($true)
+}
+
 function Set-Keys([string]$Hook, [switch]$Clear) {
     # Places the plugin's 18 keys on its own "NexusKeypad" profile and makes it active (or, with -Clear, makes the
     # original profile active again and deletes it), Logi stopped. The user's own profile is left as it is, except a
@@ -377,6 +402,7 @@ function Install-NexusKeypad {
         if ($previous) { Copy-Item -LiteralPath $Target -Destination $backup -Recurse }
         # Stop before copying: a live reload of a partial package can quarantine the plugin. No keyboard/mouse agent stop.
         Stop-Logi
+        $since = [DateTime]::UtcNow
         $restartSafe = $true
         try {
             New-Item -ItemType Directory -Force -Path $Target | Out-Null
@@ -425,6 +451,18 @@ function Install-NexusKeypad {
         Say 'Keys: in Logi Options+, open the MX Keypad, Customize keys, and drag Key 1 to Key 9 of the "AI agents" group onto page 1, then Key 10 to Key 18 onto page 2.'
     }
     Say "AI connections: $($Results['AI connections']). Press an unplugged character to set up its connector again. A restart arrow means the app connection needs a restart; no shortcut editing is needed."
+    # Files in place are not a running keypad: the installation ends on what the plugin service did with them.
+    $version = [regex]::Match([IO.File]::ReadAllText((Join-Path $Target 'metadata\LoupedeckPackage.yaml')), '(?m)^version:\s*(\S+)').Groups[1].Value
+    switch (Wait-PluginLoad $version $since) {
+        'approval' {
+            $Results['Plugin'] = 'installed, waiting for your approval in Logi Options+'
+            Say ''
+            Say "NexusKeypad $version is installed, but Logi Options+ has not loaded it: it comes from outside the Logi Marketplace and needs your approval. Until then the keypad shows yellow triangles." Yellow
+            Say 'Open Logi Options+, choose the MX Keypad, customize its keys, open the list of all actions (top right), choose NexusKeypad, then the button that approves and loads it (in French: Approuver et charger).' Yellow
+            return 3
+        }
+        'unknown' { Say "NexusKeypad $version is installed, but the Logi plugin service did not confirm in time that it loaded it. If the keypad stays dark, open Logi Options+." Yellow }
+    }
     return 0
 }
 
@@ -490,4 +528,4 @@ if ($Pack) {
 # Run as a file (-File, as documented): its exit code. Loaded into an existing session instead: never `exit`, which
 # would close the user's window; a failure is an error instead.
 if ($PSCommandPath) { exit $code }
-if ($code) { throw 'NexusKeypad: not installed (see above).' }
+if ($code) { throw 'NexusKeypad: not installed, or not loaded yet (see above).' }

@@ -22,6 +22,8 @@ public sealed class LogiLifecycleTests
     [InlineData("copy-failed-existing")]
     [InlineData("copy-failed-new")]
     [InlineData("rollback-failed")]
+    [InlineData("approval-needed")]
+    [InlineData("load-unconfirmed")]
     public async Task OfficialPluginServiceLifecycleNeverTouchesTheKeyboardAgent(String scenario)
     {
         String Metadata(String key) => typeof(LogiLifecycleTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
