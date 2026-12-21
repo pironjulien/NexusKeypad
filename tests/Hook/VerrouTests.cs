@@ -1,10 +1,11 @@
 using Loupedeck.TrinitePlugin;
+using NexusKeypad.Hook;
 
 namespace NexusKeypad.Tests;
 
-// Session lock of the hook (temporary folder only). While one call deletes its lock, Windows answers "access denied", not
-// "file exists", to the next call's creation: that call stopped and its state was lost (16/12 and 18/12:
-// "UnauthorizedAccessException 0x80070005 - UnauthorizedAccess_IODenied_Path").
+// Session lock of the hook (temporary folder only): a file held open by one call at a time, which Windows gives back by
+// itself when that call ends, killed or not. Until 1.12.2 the lock was the file's mere existence: a deletion or creation
+// refused for a moment lost a state (16/12 and 18/12), and a killed call blocked its session for 30 seconds.
 public sealed class VerrouTests : IDisposable
 {
     private readonly String _dossier = Directory.CreateTempSubdirectory("nexuskeypad-verrou-").FullName;
@@ -17,10 +18,9 @@ public sealed class VerrouTests : IDisposable
     public void Un_refus_d_acces_passager_est_attendu()
     {
         var (essais, pauses) = (0, 0);
-        Assert.True(NexusKeypad.Hook.Program.PrendreVerrou(this.Verrou, _ =>
-        {
-            if (++essais < 4) { throw new UnauthorizedAccessException(); }
-        }, _ => pauses++));
+        using var tenu = Program.PrendreVerrou(this.Verrou, chemin =>
+            ++essais < 4 ? throw new UnauthorizedAccessException() : Program.OuvrirVerrou(chemin), _ => pauses++);
+        Assert.NotNull(tenu);
         Assert.Equal((4, 3), (essais, pauses));
     }
 
@@ -29,54 +29,62 @@ public sealed class VerrouTests : IDisposable
     {
         var pauses = 0;
         var ex = Assert.Throws<UnauthorizedAccessException>(() =>
-            NexusKeypad.Hook.Program.PrendreVerrou(this.Verrou, _ => throw new UnauthorizedAccessException(), _ => pauses++));
-        Assert.Equal(NexusKeypad.Hook.Program.RefusVerrou - 1, pauses);
+            Program.PrendreVerrou(this.Verrou, _ => throw new UnauthorizedAccessException(), _ => pauses++));
+        Assert.Equal(Program.RefusVerrou - 1, pauses);
         Assert.Equal(this.Verrou, ex.Data[JournalHook.CleChemin]);
     }
 
     [Fact]
-    public void Un_verrou_pris_est_attendu_et_un_verrou_mort_est_repris()
+    public void Un_verrou_tenu_est_attendu_puis_pris()
     {
-        File.WriteAllText(this.Verrou, "");
+        var premier = Program.PrendreVerrou(this.Verrou);
+        Assert.NotNull(premier);
         var pauses = 0;
-        Assert.True(NexusKeypad.Hook.Program.PrendreVerrou(this.Verrou, pause: _ =>
+        using var second = Program.PrendreVerrou(this.Verrou, pause: _ =>
         {
-            if (++pauses == 3) { File.Delete(this.Verrou); } // released by its owner
-        }));
+            if (++pauses == 3) { premier.Dispose(); } // given back by its owner
+        });
+        Assert.NotNull(second);
         Assert.Equal(3, pauses);
-
-        File.SetLastWriteTimeUtc(this.Verrou, DateTime.UtcNow.AddMinutes(-1)); // left by a dead call
-        Assert.True(NexusKeypad.Hook.Program.PrendreVerrou(this.Verrou, pause: _ => { }));
     }
 
-    // Found by the race below: the deletion is refused too, now and then. The lock left behind blocked the session.
     [Fact]
-    public void Une_suppression_refusee_un_instant_est_reessayee()
+    public void Un_fichier_laisse_par_un_appel_tue_ne_bloque_personne()
     {
-        var (essais, pauses) = (0, 0);
-        Assert.True(NexusKeypad.Hook.Program.LibererVerrou(this.Verrou, _ =>
+        File.WriteAllText(this.Verrou, ""); // just now: until 1.12.2, 30 seconds of waiting and lost states
+        using (var tenu = Program.PrendreVerrou(this.Verrou, pause: _ => Assert.Fail("Nobody holds it: no wait.")))
         {
-            if (++essais < 3) { throw new UnauthorizedAccessException(); }
-        }, _ => pauses++));
-        Assert.Equal((3, 2), (essais, pauses));
-        Assert.False(NexusKeypad.Hook.Program.LibererVerrou(this.Verrou, _ => throw new IOException(), _ => { }));
+            Assert.NotNull(tenu);
+        }
+
+        Assert.False(File.Exists(this.Verrou), "Given back: the file leaves with it.");
     }
 
-    // The real race, on real files: before the fix, about 4 % of the creations were refused and the call was lost.
-    // A real pause, short: with none, the 50 tries allowed for a refusal passed in microseconds, unlike the hook's second.
+    // The AI apps give a hook 10 seconds: it must give up, and say so in its log, before they cut it.
     [Fact]
-    public async Task Des_appels_simultanes_ne_se_perdent_plus()
+    public void Un_verrou_jamais_rendu_est_abandonne_avant_le_delai_de_l_appli()
+    {
+        Assert.True(Program.AttenteVerrou <= TimeSpan.FromSeconds(8));
+        using var tenu = Program.PrendreVerrou(this.Verrou);
+        var chrono = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(Program.PrendreVerrou(this.Verrou, attente: TimeSpan.FromMilliseconds(200)));
+        Assert.InRange(chrono.ElapsedMilliseconds, 150, 5000);
+    }
+
+    // The real race, on real files: one owner at a time, no call lost.
+    [Fact]
+    public async Task Des_appels_simultanes_passent_un_par_un_sans_perte()
     {
         var (dedans, ensemble, pris) = (0, 0, 0);
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Factory.StartNew(() =>
         {
             for (var i = 0; i < 200; i++)
             {
-                Assert.True(NexusKeypad.Hook.Program.PrendreVerrou(this.Verrou, pause: _ => Thread.Sleep(1)));
+                using var tenu = Program.PrendreVerrou(this.Verrou, pause: _ => Thread.Sleep(1), attente: TimeSpan.FromSeconds(30));
+                Assert.NotNull(tenu);
                 if (Interlocked.Increment(ref dedans) != 1) { Interlocked.Increment(ref ensemble); }
                 Interlocked.Increment(ref pris);
                 Interlocked.Decrement(ref dedans);
-                Assert.True(NexusKeypad.Hook.Program.LibererVerrou(this.Verrou, pause: _ => Thread.Sleep(1)));
             }
         }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
         Assert.Equal((800, 0), (pris, ensemble));

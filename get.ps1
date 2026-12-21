@@ -286,21 +286,27 @@ function Start-Logi([int]$TimeoutSeconds = 30) {
 
 function Wait-PluginLoad([string]$Version, [datetime]$Since, [int]$TimeoutSeconds = 30) {
     # Did the plugin service load this version, started after $Since (UTC)? 'loaded': the plugin wrote its own state
-    # (EtatPlugin.cs). 'approval': the service refused it. Logi Options+ 3.10 loads a plugin from outside its Marketplace
-    # only once the user approved it (21/12/2026: an update announced as installed, the keypad showing only yellow
+    # (EtatPlugin.cs), with this edition's message, or Logi logged it as enabled: a Marketplace edition loaded after it
+    # writes the same state file. 'approval': the service
+    # refused it. Logi Options+ 3.10 loads a plugin from outside its Marketplace only once the user approved it (21/12/2026: an update announced as installed, the keypad showing only yellow
     # triangles). Approving is the user's decision: never done here. 'unknown': neither was seen in time.
     if ($Sandbox) { return 'loaded' } # a test folder: no service to load it
     $state = Join-Path $env:USERPROFILE '.nexus\status\keypad.json'
-    $refused = Join-Path $Logi 'Logs\plugin_logs\Disabled.log'
+    $logs = [ordered]@{ "$Plugin.log" = 'True', 'loaded'; 'Disabled.log' = 'False', 'approval' } # Logi's own logs: file, enabled, meaning
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     do {
         try {
-            if ((Test-Path -LiteralPath $state) -and [IO.File]::GetLastWriteTimeUtc($state) -ge $Since -and
-                ([IO.File]::ReadAllText($state) | ConvertFrom-Json).version -ceq $Version) { return 'loaded' }
-            if ((Test-Path -LiteralPath $refused) -and [IO.File]::GetLastWriteTimeUtc($refused) -ge $Since) {
-                $stream = [IO.File]::Open($refused, 'Open', 'Read', 'ReadWrite, Delete') # the service may still hold it
+            if ((Test-Path -LiteralPath $state) -and [IO.File]::GetLastWriteTimeUtc($state) -ge $Since) {
+                $written = [IO.File]::ReadAllText($state) | ConvertFrom-Json
+                if ($written.version -ceq $Version -and $written.message -ceq 'installed by get.ps1') { return 'loaded' }
+            }
+            foreach ($name in $logs.Keys) {
+                $log = Join-Path $Logi "Logs\plugin_logs\$name"
+                if (-not (Test-Path -LiteralPath $log) -or [IO.File]::GetLastWriteTimeUtc($log) -lt $Since) { continue }
+                $stream = [IO.File]::Open($log, 'Open', 'Read', 'ReadWrite, Delete') # the service may still hold it
                 try { $text = (New-Object IO.StreamReader($stream)).ReadToEnd() } finally { $stream.Dispose() }
-                if ($text -match "Plugin '$Plugin' enabled 'False' version '$([regex]::Escape($Version))'") { return 'approval' }
+                $enabled, $meaning = $logs[$name]
+                if ($text -match "Plugin '$Plugin' enabled '$enabled' version '$([regex]::Escape($Version))'") { return $meaning }
             }
         } catch { Write-Verbose "Plugin state being written: $($_.Exception.Message)" }
         if ([DateTime]::UtcNow -ge $deadline) { return 'unknown' }

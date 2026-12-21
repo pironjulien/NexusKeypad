@@ -89,8 +89,12 @@ function Invoke-CimMethod([string]$ClassName, [string]$MethodName, [hashtable]$A
     $script:events.Add('start')
     if ($Case -notin 'start-refused', 'start-unconfirmed') { $script:running = $true; $script:started = $true }
     # What the started service leaves: the plugin's own state once loaded, or Logi's log of a plugin it did not load.
-    if ($Case -eq 'approval-needed') { WriteText (Join-Path $Logi 'Logs\plugin_logs\Disabled.log') "2026-12-21T23-07-42-722 |   2 | INFO  | Plugin 'NexusKeypad' enabled 'False' version '9.9.9' loaded from 'C:\x' in 166 ms`n" }
-    elseif ($Case -ne 'load-unconfirmed') { WriteText (Join-Path $env:USERPROFILE '.nexus\status\keypad.json') '{"product":"keypad","version":"9.9.9","state":"idle"}' }
+    # other-edition: a Marketplace edition of the same version loads and writes its state, while Logi refuses this one;
+    # other-edition-last: both load, and the Marketplace edition writes the shared state last.
+    if ($Case -in 'other-edition', 'other-edition-last') { WriteText (Join-Path $env:USERPROFILE '.nexus\status\keypad.json') '{"product":"keypad","version":"9.9.9","state":"idle","message":"updated by Logi Options+"}' }
+    if ($Case -in 'approval-needed', 'other-edition') { WriteText (Join-Path $Logi 'Logs\plugin_logs\Disabled.log') "2026-12-21T23-07-42-722 |   2 | INFO  | Plugin 'NexusKeypad' enabled 'False' version '9.9.9' loaded from 'C:\x' in 166 ms`n" }
+    elseif ($Case -eq 'other-edition-last') { WriteText (Join-Path $Logi 'Logs\plugin_logs\NexusKeypad.log') "2026-12-21T23-36-12-747 |  22 | INFO  | Plugin 'NexusKeypad' enabled 'True' version '9.9.9' loaded from 'C:\x' in 706 ms`n" }
+    elseif ($Case -ne 'load-unconfirmed') { WriteText (Join-Path $env:USERPROFILE '.nexus\status\keypad.json') '{"product":"keypad","version":"9.9.9","state":"idle","message":"installed by get.ps1"}' }
     return [pscustomobject]@{ ReturnValue = $(if ($Case -eq 'start-refused') { 5 } else { 0 }); ProcessId = 4236 }
 }
 $script:said = [Collections.Generic.List[string]]::new()
@@ -120,7 +124,7 @@ if ($Case -in 'copy-failed-existing', 'rollback-failed') {
 }
 $Results = [ordered]@{}
 # Left by an earlier version, before this installation: neither a proof of loading nor of refusal.
-WriteText (Join-Path $env:USERPROFILE '.nexus\status\keypad.json') '{"product":"keypad","version":"9.9.9","state":"idle"}'
+WriteText (Join-Path $env:USERPROFILE '.nexus\status\keypad.json') '{"product":"keypad","version":"9.9.9","state":"idle","message":"installed by get.ps1"}'
 WriteText (Join-Path $Logi 'Logs\plugin_logs\Disabled.log') "Plugin 'NexusKeypad' enabled 'False' version '9.9.9'"
 foreach ($old in (Join-Path $env:USERPROFILE '.nexus\status\keypad.json'), (Join-Path $Logi 'Logs\plugin_logs\Disabled.log')) { [IO.File]::SetLastWriteTimeUtc($old, [DateTime]::UtcNow.AddHours(-1)) }
 $fixture = Join-Path $Root 'fixture\bin'
@@ -135,13 +139,13 @@ Assert ($work.StartsWith([IO.Path]::GetFullPath($Root) + '\', [StringComparison]
 $failure = $null
 $code = $null
 try { $code = Install-NexusKeypad } catch { $failure = $_.Exception.Message }
-if ($Case -in 'success', 'agent-restart', 'agent-restart-ignores-stop', 'approval-needed', 'load-unconfirmed') {
+if ($Case -in 'success', 'agent-restart', 'agent-restart-ignores-stop', 'approval-needed', 'other-edition', 'other-edition-last', 'load-unconfirmed') {
     Assert (-not $failure) "Isolated successful installation failed: $failure"
     Assert (Test-Path -LiteralPath (Join-Path $Target 'bin\NexusKeypadPlugin.dll')) 'Successful copy is absent.'
     $expected = switch ($Case) { 'agent-restart' { 'stop,stop,copy,start' } 'agent-restart-ignores-stop' { 'stop,stop,stop,copy,start' } default { 'stop,copy,start' } }
     Assert (($script:events -join ',') -ceq $expected) "Cooperative stops ($expected) must precede copy and one detached start."
     $told = $script:said -join "`n"
-    if ($Case -eq 'approval-needed') {
+    if ($Case -in 'approval-needed', 'other-edition') {
         Assert ($code -eq 3 -and $Results['Plugin'] -match 'approval') "A plugin Logi did not load must not be announced as done (code $code, $($Results['Plugin']))."
         Assert ($told -match 'Approuver et charger') 'The steps to approve it must be given.'
     } else {

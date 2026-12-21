@@ -668,20 +668,27 @@ public static class Program
     // Refus d'accès de suite admis avant de le croire durable (dossier interdit) : 1 s, un hook d'Antigravity étant attendu.
     public const int RefusVerrou = 50;
 
-    // Verrou d'une session : fichier créé par un seul appel à la fois. 20 s au plus ; un verrou de plus de 30 s est celui
-    // d'un appel mort. Pendant que l'appel précédent supprime le sien, Windows refuse la création par « accès refusé » et
-    // non « fichier existant » : ce refus passager arrêtait le hook et l'état était perdu (16/12 et 18/12). Il est
-    // réessayé comme un verrou pris ; durable, il part au journal avec son chemin. creer et pause : posés par les tests.
-    public static bool PrendreVerrou(string verrou, Action<string>? creer = null, Action<int>? pause = null)
+    // Les applis coupent un hook à 10 s : l'attente finit avant, pour que l'événement perdu soit au moins noté.
+    public static readonly TimeSpan AttenteVerrou = TimeSpan.FromSeconds(8);
+
+    public static FileStream OuvrirVerrou(string chemin) =>
+        new(chemin, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+
+    // Verrou d'une session : fichier tenu ouvert par un seul appel à la fois et supprimé à sa fermeture. Windows le rend
+    // lui-même quand l'appel se termine, même tué : un fichier resté là ne bloque personne, et aucun âge n'est à deviner
+    // (jusqu'à la 1.12.2, l'existence du fichier valait verrou ; un appel tué bloquait sa session 30 s). Pendant la
+    // suppression, l'ouverture est refusée un instant par « accès refusé » : réessayée comme un verrou pris (16/12 et
+    // 18/12) ; durable, le refus part au journal avec son chemin. Null : encore pris après l'attente. ouvrir, pause et
+    // attente : posés par les tests.
+    public static FileStream? PrendreVerrou(string verrou, Func<string, FileStream>? ouvrir = null, Action<int>? pause = null, TimeSpan? attente = null)
     {
-        creer ??= chemin => new FileStream(chemin, FileMode.CreateNew, FileAccess.Write).Dispose();
+        var chrono = System.Diagnostics.Stopwatch.StartNew();
         var refus = 0;
-        for (var i = 0; i < 1000; i++)
+        while (true)
         {
             try
             {
-                creer(verrou);
-                return true;
+                return (ouvrir ?? OuvrirVerrou)(verrou);
             }
             catch (UnauthorizedAccessException ex)
             {
@@ -694,45 +701,14 @@ public static class Program
             catch (IOException)
             {
                 refus = 0;
-                try
-                {
-                    if (File.Exists(verrou) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(verrou)).TotalSeconds > 30)
-                    {
-                        File.Delete(verrou);
-                    }
-                }
-                catch (Exception)
-                {
-                }
+            }
+
+            if (chrono.Elapsed >= (attente ?? AttenteVerrou))
+            {
+                return null;
             }
 
             (pause ?? Thread.Sleep)(20);
-        }
-
-        return false;
-    }
-
-    // Rend le verrou. Sa suppression aussi est parfois refusée un instant, quand un autre appel tente de le créer : laissé
-    // là, il faisait attendre les événements suivants 20 s puis les perdait. Réessayée, 1 s au plus ; ne lève jamais.
-    public static bool LibererVerrou(string verrou, Action<string>? supprimer = null, Action<int>? pause = null)
-    {
-        for (var essai = 1; ; essai++)
-        {
-            try
-            {
-                (supprimer ?? File.Delete)(verrou);
-                return true;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                if (essai >= RefusVerrou)
-                {
-                    Loupedeck.TrinitePlugin.JournalHook.Ecrire("WARN", "verrou de session non rendu : " + Loupedeck.TrinitePlugin.JournalHook.Cause(ex));
-                    return false;
-                }
-
-                (pause ?? Thread.Sleep)(20);
-            }
         }
     }
 
@@ -741,8 +717,8 @@ public static class Program
     public static bool Noter(string agent, string evenement, JsonObject charge, double debut, string? racine = null) =>
         Noter(agent, evenement, charge, debut, racine, out _);
 
-    // raison : state_written (état écrit), lock_busy (verrou de session pris 20 s), older_event (un événement parti après
-    // lui a déjà écrit) ou unchanged (rien à changer), pour l'accusé de session.
+    // raison : state_written (état écrit), lock_busy (verrou de session encore pris après l'attente), older_event (un
+    // événement parti après lui a déjà écrit) ou unchanged (rien à changer), pour l'accusé de session.
     public static bool Noter(string agent, string evenement, JsonObject charge, double debut, string? racine, out string raison)
     {
         raison = "unchanged";
@@ -753,10 +729,11 @@ public static class Program
 
         var fichier = Path.Combine(dossier, session + ".json");
         var verrou = Path.Combine(dossier, session + ".lock");
-        if (!PrendreVerrou(verrou))
+        var tenu = PrendreVerrou(verrou);
+        if (tenu is null)
         {
             raison = "lock_busy";
-            Loupedeck.TrinitePlugin.JournalHook.Ecrire("WARN", "verrou de session pris depuis 20 s : événement perdu");
+            Loupedeck.TrinitePlugin.JournalHook.Ecrire("WARN", $"verrou de session pris depuis {AttenteVerrou.TotalSeconds:0} s : événement perdu");
             return false;
         }
 
@@ -890,7 +867,7 @@ public static class Program
         }
         finally
         {
-            LibererVerrou(verrou);
+            tenu.Dispose(); // rendu et supprimé
         }
     }
 }

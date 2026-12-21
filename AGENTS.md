@@ -23,6 +23,10 @@
   (`Moteur.cs`). Keep the pad awake through Logi or the plugin, never through Windows power settings or DDC/CI. The
   relaunch runs in `hook\GarderAllume.cs` and writes its outcome to the pad's own log (`pad gardé allumé : …`): a
   service that died with no such line and no `moteur arrêté` was killed from outside, not by the night mode.
+- Claude's hooks (`connecteurs/hooks/hooks.json`) start `cmd.exe` with `args`, without a shell: `/v:on` and
+  `!LOCALAPPDATA!`, never `%LOCALAPPDATA%` (a `&` or `^` in the profile folder cuts the line), and `.\` before the
+  program (Claude sets `NoDefaultCurrentDirectoryInExePath`). NexusSystem's `CatalogTests` holds the exact arguments:
+  update it in the commit that pins the first release carrying a change (the next release adds `/v:on`).
 - When moving or rewriting a Claude plugin (status line, connector), never bring back a Nexus Relay line under the
   prompt (`ui.render` SessionMode, `$.ui.status`): it was dropped in 1.8.25 and came back with three migrations.
 

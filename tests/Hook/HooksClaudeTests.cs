@@ -8,8 +8,8 @@ namespace NexusKeypad.Tests;
 // shell, one argument each. A PowerShell per event cost about 200 ms, twice per tool.
 public sealed class HooksClaudeTests : IDisposable
 {
-    // Spaces on purpose: a Windows account name can hold some.
-    private readonly String _profil = Directory.CreateTempSubdirectory("nexuskeypad hooks claude ").FullName;
+    // Spaces and signs that cmd.exe reads as its own, on purpose: a Windows profile folder can hold them.
+    private readonly String _profil = Directory.CreateTempSubdirectory("nexuskeypad hooks a&b^c (d) %e ").FullName;
 
     public void Dispose() => Directory.Delete(this._profil, recursive: true);
 

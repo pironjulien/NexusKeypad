@@ -23,6 +23,8 @@ public sealed class LogiLifecycleTests
     [InlineData("copy-failed-new")]
     [InlineData("rollback-failed")]
     [InlineData("approval-needed")]
+    [InlineData("other-edition")]
+    [InlineData("other-edition-last")]
     [InlineData("load-unconfirmed")]
     public async Task OfficialPluginServiceLifecycleNeverTouchesTheKeyboardAgent(String scenario)
     {
