@@ -665,6 +665,53 @@ public static class Program
         }
     }
 
+    // Refus d'accès de suite admis avant de le croire durable (dossier interdit) : 1 s, un hook d'Antigravity étant attendu.
+    public const int RefusVerrou = 50;
+
+    // Verrou d'une session : fichier créé par un seul appel à la fois. 20 s au plus ; un verrou de plus de 30 s est celui
+    // d'un appel mort. Pendant que l'appel précédent supprime le sien, Windows refuse la création par « accès refusé » et
+    // non « fichier existant » : ce refus passager arrêtait le hook et l'état était perdu (16/12 et 18/12). Il est
+    // réessayé comme un verrou pris ; durable, il part au journal avec son chemin. creer et pause : posés par les tests.
+    public static bool PrendreVerrou(string verrou, Action<string>? creer = null, Action<int>? pause = null)
+    {
+        creer ??= chemin => new FileStream(chemin, FileMode.CreateNew, FileAccess.Write).Dispose();
+        var refus = 0;
+        for (var i = 0; i < 1000; i++)
+        {
+            try
+            {
+                creer(verrou);
+                return true;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                if (++refus >= RefusVerrou)
+                {
+                    ex.Data[Loupedeck.TrinitePlugin.JournalHook.CleChemin] = verrou;
+                    throw;
+                }
+            }
+            catch (IOException)
+            {
+                refus = 0;
+                try
+                {
+                    if (File.Exists(verrou) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(verrou)).TotalSeconds > 30)
+                    {
+                        File.Delete(verrou);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            (pause ?? Thread.Sleep)(20);
+        }
+
+        return false;
+    }
+
     // Écrit l'état sous son verrou ; ignore un événement parti avant celui déjà noté. Renvoie true uniquement
     // lorsqu'un nouveau Stop terminal Claude/AGY justifie sa note. La lecture/écriture seule ne joue aucun son.
     public static bool Noter(string agent, string evenement, JsonObject charge, double debut, string? racine = null) =>
@@ -682,32 +729,7 @@ public static class Program
 
         var fichier = Path.Combine(dossier, session + ".json");
         var verrou = Path.Combine(dossier, session + ".lock");
-        var pris = false;
-        for (var i = 0; i < 1000 && !pris; i++) // 20 s au plus ; un verrou de plus de 30 s est celui d'un appel mort
-        {
-            try
-            {
-                new FileStream(verrou, FileMode.CreateNew, FileAccess.Write).Dispose();
-                pris = true;
-            }
-            catch (IOException)
-            {
-                try
-                {
-                    if (File.Exists(verrou) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(verrou)).TotalSeconds > 30)
-                    {
-                        File.Delete(verrou);
-                    }
-                }
-                catch (Exception)
-                {
-                }
-
-                Thread.Sleep(20);
-            }
-        }
-
-        if (!pris)
+        if (!PrendreVerrou(verrou))
         {
             raison = "lock_busy";
             Loupedeck.TrinitePlugin.JournalHook.Ecrire("WARN", "verrou de session pris depuis 20 s : événement perdu");

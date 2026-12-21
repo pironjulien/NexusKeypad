@@ -63,6 +63,14 @@ public sealed class QuotaTests
             Vrai(QuotaAntigravity.Lire(out var lu) is not null && QuotaAntigravity.Derniere == IssueQuota.Lu && DateTime.UtcNow - lu < TimeSpan.FromMinutes(1), "publication récente lue");
             File.WriteAllText(QuotaAntigravity.FichierApi, PageApi.Replace("2026-12-14T16:56:49.7013076Z", DateTime.UtcNow.AddMinutes(-30).ToString("O"), StringComparison.Ordinal));
             Vrai(QuotaAntigravity.Lire(out _) is null && QuotaAntigravity.Derniere == IssueQuota.Ancien, "publication de plus de 25 min : plus celle d'un sidecar vivant");
+            // Antigravity closed: the old publication is expected, no warning (46 false alarms in 6 days, 21/12), and the
+            // next good reading announces no recovery; open long enough, the same failure is logged.
+            File.WriteAllText(QuotaAntigravity.FichierApi, PageApi.Replace("2026-12-14T16:56:49.7013076Z", DateTime.UtcNow.ToString("O"), StringComparison.Ordinal));
+            QuotaAntigravity.Lire(out _);
+            File.Delete(QuotaAntigravity.FichierApi);
+            Vrai(QuotaAntigravity.Lire(out _, signaler: false) is null && QuotaAntigravity.Derniere == IssueQuota.SidecarAbsent
+                && QuotaAntigravity.Signalee == IssueQuota.Lu, "Antigravity fermé : cause connue, rien au journal");
+            Vrai(QuotaAntigravity.Lire(out _) is null && QuotaAntigravity.Signalee == IssueQuota.SidecarAbsent, "Antigravity ouvert : échec au journal");
             QuotaAntigravity.Demander();
             Vrai(File.Exists(Path.Combine(dossier, "antigravity-quota.request")), "relevé demandé au sidecar par un fichier à côté");
         }
@@ -258,6 +266,15 @@ public sealed class QuotaTests
                 Assert.False(texte.Contains(mot, StringComparison.Ordinal), $"{fichier} contient {mot}");
             }
         }
+    }
+
+    [Fact]
+    public void Un_echec_ne_compte_qu_avec_Antigravity_ouvert_depuis_2_min()
+    {
+        var maintenant = DateTime.UtcNow;
+        Assert.False(QuotaAntigravity.EchecSignificatif(null, maintenant), "Closed.");
+        Assert.False(QuotaAntigravity.EchecSignificatif(maintenant.AddSeconds(-30), maintenant), "Its sidecar is starting.");
+        Assert.True(QuotaAntigravity.EchecSignificatif(maintenant.AddMinutes(-2), maintenant));
     }
 
     [Fact]

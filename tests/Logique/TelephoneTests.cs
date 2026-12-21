@@ -53,6 +53,17 @@ public sealed class TelephoneTests
     }
 
     [Fact]
+    public void La_photo_reste_pendant_une_coupure_courte_du_telephone()
+    {
+        // The phone's Wi-Fi drops for a few seconds several times a day: the key fell back to the clock, then took the same
+        // photo again (152 times in 36 days), and a press in between opened the notification center.
+        Assert.False(Telephone.Perdu(TimeSpan.FromSeconds(3)), "A short drop keeps the photo.");
+        Assert.False(Telephone.Perdu(TimeSpan.FromMinutes(9)));
+        Assert.True(Telephone.Perdu(TimeSpan.FromMinutes(10)), "The phone is gone: the key shows the time.");
+        Assert.True(Telephone.Perdu(DateTime.UtcNow - DateTime.MinValue), "Never seen: the clock at once.");
+    }
+
+    [Fact]
     public void Les_etats_des_hooks_de_plus_de_7_jours_sont_retires()
     {
         // Nothing removed the per-session state files of the hooks: 772 files in five weeks on the author's PC.

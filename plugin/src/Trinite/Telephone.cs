@@ -88,6 +88,15 @@ namespace Loupedeck.TrinitePlugin
 
         public Boolean FiletDu() => FiletDu(this._ecoute, DateTime.UtcNow - this._sonde);
 
+        // Le Wi-Fi du téléphone décroche plusieurs fois par jour, quelques secondes : la touche passait à l'heure puis
+        // reprenait la même photo (152 fois en 36 jours, 21/12), et un appui entre les deux ouvrait le centre de
+        // notifications. La photo, déjà copiée sur le PC, reste donc sur la touche et se colle pendant une coupure courte.
+        internal static readonly TimeSpan CoupureToleree = TimeSpan.FromMinutes(10);
+
+        private DateTime _vu = DateTime.MinValue; // dernière liaison avec le téléphone
+
+        internal static Boolean Perdu(TimeSpan depuisLaLiaison) => depuisLaLiaison >= CoupureToleree;
+
         public void Rafraichir()
         {
             this._sonde = DateTime.UtcNow;
@@ -95,9 +104,15 @@ namespace Loupedeck.TrinitePlugin
             var serie = adb is null ? null : this.Connecter(adb);
             if (adb is null || serie is null)
             {
-                this.Derniere = null; // plus de téléphone : la touche passe à l'heure
+                if (Perdu(DateTime.UtcNow - this._vu))
+                {
+                    this.Derniere = null; // plus de téléphone : la touche passe à l'heure
+                }
+
                 return;
             }
+
+            this._vu = DateTime.UtcNow;
 
             var (code, sortie) = Lancer(adb, $"-s {serie} shell \"{CommandeDerniere}\"", 8000);
             var chemin = sortie.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("/sdcard/", StringComparison.Ordinal));

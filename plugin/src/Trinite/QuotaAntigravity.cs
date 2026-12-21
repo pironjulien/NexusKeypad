@@ -26,11 +26,24 @@ namespace Loupedeck.TrinitePlugin
 
         public static IssueQuota Derniere { get; private set; } = IssueQuota.Lu;
 
+        // Dernière issue écrite au journal : un échec tu (Antigravity fermé) n'y annonce pas non plus son rétablissement.
+        internal static IssueQuota Signalee { get; private set; } = IssueQuota.Lu;
+
+        // Le sidecar démarre avec Antigravity et publie son premier relevé dans la foulée : jusque-là, la publication
+        // présente est celle d'avant la fermeture.
+        public static readonly TimeSpan DelaiSidecar = TimeSpan.FromMinutes(2);
+
+        // Un échec de lecture ne compte qu'avec Antigravity ouvert depuis assez longtemps (null : fermé).
+        internal static Boolean EchecSignificatif(DateTime? ouvertDepuis, DateTime maintenant) =>
+            ouvertDepuis is { } depuis && maintenant - depuis >= DelaiSidecar;
+
         private static readonly Object VerrouIssue = new();
 
         // Dernière publication du sidecar (lu : son heure) ; null si absente, ancienne ou illisible, cause notée.
         // selection : la famille du modèle choisi dans Antigravity, si elle est connue.
-        public static Quota? Lire(out DateTime lu, String? selection = null)
+        // signaler : faux quand un échec est attendu (Antigravity fermé, ou ouvert depuis moins de DelaiSidecar) ; sa cause
+        // reste dans Derniere, sans ligne au journal.
+        public static Quota? Lire(out DateTime lu, String? selection = null, Boolean signaler = true)
         {
             lu = DateTime.MinValue;
             String texte;
@@ -43,12 +56,12 @@ namespace Loupedeck.TrinitePlugin
             }
             catch (Exception)
             {
-                Noter(IssueQuota.SidecarAbsent);
+                Noter(IssueQuota.SidecarAbsent, signaler);
                 return null;
             }
 
             var quota = AnalyserApi(texte, out lu, selection);
-            Noter(quota is null ? IssueQuota.Illisible : DateTime.UtcNow - lu > Fraicheur ? IssueQuota.Ancien : IssueQuota.Lu);
+            Noter(quota is null ? IssueQuota.Illisible : DateTime.UtcNow - lu > Fraicheur ? IssueQuota.Ancien : IssueQuota.Lu, signaler);
             return quota is not null && DateTime.UtcNow - lu <= Fraicheur ? quota : null;
         }
 
@@ -137,13 +150,19 @@ namespace Loupedeck.TrinitePlugin
             : apres == IssueQuota.Lu ? $"Antigravity : lecture du quota rétablie (avant : {Message(avant)})"
             : $"Antigravity : lecture du quota impossible : {Message(apres)}";
 
-        private static void Noter(IssueQuota issue)
+        private static void Noter(IssueQuota issue, Boolean signaler)
         {
             String? ligne;
             lock (VerrouIssue)
             {
-                ligne = Signal(Derniere, issue);
                 Derniere = issue;
+                if (!signaler && issue != IssueQuota.Lu)
+                {
+                    return;
+                }
+
+                ligne = Signal(Signalee, issue);
+                Signalee = issue;
             }
 
             if (ligne is null)

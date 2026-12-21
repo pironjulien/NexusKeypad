@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-21
+
+### Fixed
+- An AI's state is no longer lost when two of its events arrive together: Windows then answers "access denied" for a moment, which stopped the hook. It is retried like a lock in use, and a lasting refusal is logged with its path.
+- The phone photo stays on its key, and can be pasted, while the phone's Wi-Fi drops for less than 10 minutes. The key fell back to the clock at the first drop, and a press then opened the notification center.
+- The keypad's log no longer warns that Antigravity's quota cannot be read while Antigravity is closed or has just started.
+
+### Changed
+- Claude's hooks start the NexusKeypad program without PowerShell: about 30 ms instead of 200 ms per event, twice for every tool Claude uses.
+
 ## [1.12.0] - 2026-12-16
 
 ### Changed
@@ -1250,7 +1260,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.1...HEAD
+[1.12.1]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/pironjulien/NexusKeypad/compare/v1.11.3...v1.12.0
 [1.11.3]: https://github.com/pironjulien/NexusKeypad/compare/v1.11.2...v1.11.3
 [1.11.2]: https://github.com/pironjulien/NexusKeypad/compare/v1.11.1...v1.11.2

@@ -9,8 +9,22 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "powershell",
-            "command": "try { & (Join-Path $env:LOCALAPPDATA 'NexusKeypad\\hook\\nexuskeypad-hook.exe') claude UserPromptSubmit } catch {}",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/c",
+              "cd",
+              "/d",
+              "%LOCALAPPDATA%\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "UserPromptSubmit",
+              "||",
+              "exit",
+              "0"
+            ],
             "async": true,
             "timeout": 10
           }
@@ -22,8 +36,22 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "powershell",
-            "command": "try { & (Join-Path $env:LOCALAPPDATA 'NexusKeypad\\hook\\nexuskeypad-hook.exe') claude PreToolUse } catch {}",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/c",
+              "cd",
+              "/d",
+              "%LOCALAPPDATA%\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "PreToolUse",
+              "||",
+              "exit",
+              "0"
+            ],
             "async": true,
             "timeout": 10
           }
@@ -35,8 +63,22 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "powershell",
-            "command": "try { & (Join-Path $env:LOCALAPPDATA 'NexusKeypad\\hook\\nexuskeypad-hook.exe') claude PostToolUse } catch {}",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/c",
+              "cd",
+              "/d",
+              "%LOCALAPPDATA%\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "PostToolUse",
+              "||",
+              "exit",
+              "0"
+            ],
             "async": true,
             "timeout": 10
           }
@@ -48,8 +90,22 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "powershell",
-            "command": "try { & (Join-Path $env:LOCALAPPDATA 'NexusKeypad\\hook\\nexuskeypad-hook.exe') claude PostToolUseFailure } catch {}",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/c",
+              "cd",
+              "/d",
+              "%LOCALAPPDATA%\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "PostToolUseFailure",
+              "||",
+              "exit",
+              "0"
+            ],
             "async": true,
             "timeout": 10
           }
@@ -61,8 +117,22 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "powershell",
-            "command": "try { & (Join-Path $env:LOCALAPPDATA 'NexusKeypad\\hook\\nexuskeypad-hook.exe') claude Notification } catch {}",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/c",
+              "cd",
+              "/d",
+              "%LOCALAPPDATA%\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "Notification",
+              "||",
+              "exit",
+              "0"
+            ],
             "async": true,
             "timeout": 10
           }
@@ -74,8 +144,22 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "powershell",
-            "command": "try { & (Join-Path $env:LOCALAPPDATA 'NexusKeypad\\hook\\nexuskeypad-hook.exe') claude PermissionRequest } catch {}",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/c",
+              "cd",
+              "/d",
+              "%LOCALAPPDATA%\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "PermissionRequest",
+              "||",
+              "exit",
+              "0"
+            ],
             "async": true,
             "timeout": 10
           }
@@ -87,8 +171,22 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "powershell",
-            "command": "try { & (Join-Path $env:LOCALAPPDATA 'NexusKeypad\\hook\\nexuskeypad-hook.exe') claude Elicitation } catch {}",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/c",
+              "cd",
+              "/d",
+              "%LOCALAPPDATA%\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "Elicitation",
+              "||",
+              "exit",
+              "0"
+            ],
             "async": true,
             "timeout": 10
           }
@@ -100,8 +198,22 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "powershell",
-            "command": "try { & (Join-Path $env:LOCALAPPDATA 'NexusKeypad\\hook\\nexuskeypad-hook.exe') claude ElicitationResult } catch {}",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/c",
+              "cd",
+              "/d",
+              "%LOCALAPPDATA%\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "ElicitationResult",
+              "||",
+              "exit",
+              "0"
+            ],
             "async": true,
             "timeout": 10
           }
@@ -113,8 +225,22 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "powershell",
-            "command": "try { & (Join-Path $env:LOCALAPPDATA 'NexusKeypad\\hook\\nexuskeypad-hook.exe') claude SubagentStop } catch {}",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/c",
+              "cd",
+              "/d",
+              "%LOCALAPPDATA%\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "SubagentStop",
+              "||",
+              "exit",
+              "0"
+            ],
             "async": true,
             "timeout": 10
           }
@@ -126,8 +252,22 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "powershell",
-            "command": "try { & (Join-Path $env:LOCALAPPDATA 'NexusKeypad\\hook\\nexuskeypad-hook.exe') claude Stop } catch {}",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/c",
+              "cd",
+              "/d",
+              "%LOCALAPPDATA%\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "Stop",
+              "||",
+              "exit",
+              "0"
+            ],
             "async": true,
             "timeout": 10
           }
@@ -139,8 +279,22 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "powershell",
-            "command": "try { & (Join-Path $env:LOCALAPPDATA 'NexusKeypad\\hook\\nexuskeypad-hook.exe') claude StopFailure } catch {}",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/c",
+              "cd",
+              "/d",
+              "%LOCALAPPDATA%\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "StopFailure",
+              "||",
+              "exit",
+              "0"
+            ],
             "async": true,
             "timeout": 10
           }
@@ -152,8 +306,22 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "powershell",
-            "command": "try { & (Join-Path $env:LOCALAPPDATA 'NexusKeypad\\hook\\nexuskeypad-hook.exe') claude Interrupt } catch {}",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/c",
+              "cd",
+              "/d",
+              "%LOCALAPPDATA%\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "Interrupt",
+              "||",
+              "exit",
+              "0"
+            ],
             "async": true,
             "timeout": 10
           }
@@ -165,8 +333,22 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "powershell",
-            "command": "try { & (Join-Path $env:LOCALAPPDATA 'NexusKeypad\\hook\\nexuskeypad-hook.exe') claude SessionEnd } catch {}",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/c",
+              "cd",
+              "/d",
+              "%LOCALAPPDATA%\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "SessionEnd",
+              "||",
+              "exit",
+              "0"
+            ],
             "async": true,
             "timeout": 10
           }

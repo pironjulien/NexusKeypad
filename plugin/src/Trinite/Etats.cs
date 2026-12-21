@@ -171,6 +171,7 @@ namespace Loupedeck.TrinitePlugin
         private readonly DateTime[] _recherche = new DateTime[3];
         private readonly DateTime[] _vueLancee = new DateTime[3];
         private DateTime _quotaAgyLu = QuotaAntigravity.Lu(); // heure du dernier relevé publié par le sidecar
+        private DateTime? _agyOuvertDepuis; // null : Antigravity fermé
         private String? _selectionAgy;
         private Int64 _tour;
         private (DateTime Ecrit, String? Compte) _compteClaude = (DateTime.MinValue, null);
@@ -366,9 +367,11 @@ namespace Loupedeck.TrinitePlugin
             Quota(1, Connecteurs.EvenementsActifs("codex") && ouverte[1] && this._tour % 10 == 1, this.QuotaCodex);
             // Antigravity : le résumé de sa page Settings › Models, publié par le sidecar du connecteur (au plus toutes les
             // 10 min, à la demande de la touche d'utilisation), relu ici toutes les 10 s.
+            this._agyOuvertDepuis = ouverte[2] ? this._agyOuvertDepuis ?? DateTime.UtcNow : null;
             Quota(2, Connecteurs.EvenementsActifs("antigravity") && this._tour % 10 == 7, () =>
             {
-                var quota = QuotaAntigravity.Lire(out var lu, this._quotas[2]?.GroupeSelectionne);
+                var quota = QuotaAntigravity.Lire(out var lu, this._quotas[2]?.GroupeSelectionne,
+                    signaler: QuotaAntigravity.EchecSignificatif(this._agyOuvertDepuis, DateTime.UtcNow));
                 if (quota is not null && lu > this._quotaAgyLu)
                 {
                     this._quotaAgyLu = lu;
