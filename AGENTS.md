@@ -26,7 +26,7 @@
 - Claude's hooks (`connecteurs/hooks/hooks.json`) start `cmd.exe` with `args`, without a shell: `/v:on` and
   `!LOCALAPPDATA!`, never `%LOCALAPPDATA%` (a `&` or `^` in the profile folder cuts the line), and `.\` before the
   program (Claude sets `NoDefaultCurrentDirectoryInExePath`). NexusSystem's `CatalogTests` holds the exact arguments:
-  update it in the commit that pins the first release carrying a change (the next release adds `/v:on`).
+  update it in the commit that pins the first release carrying a change.
 - When moving or rewriting a Claude plugin (status line, connector), never bring back a Nexus Relay line under the
   prompt (`ui.render` SessionMode, `$.ui.status`): it was dropped in 1.8.25 and came back with three migrations.
 
@@ -42,5 +42,10 @@
   model and the plan) and approve/deny keys (three AIs share the pad: no free key).
 - Logi Options+ 3.10 refused 1.12.1, then 1.12.2, until the user approved each in Options+: group fixes into few
   releases. The installer says when it is missing (exit code 3); never approve without the user's yes for that version.
+  1.12.0 and earlier loaded without it: Logi Plugin Service 6.5, installed on 2026-12-17, came between the two.
+- Options+ stuck on `Initializing application`: its agent hangs, without its pipe `logitech_kiros_agent-…` (2026-12-22).
+  Restart the `OptionsPlusUpdaterService` service (elevated): it starts the agent again; killing the agent alone is not
+  enough. After an approval, the preview keeps its yellow triangles until Options+ is reopened: trust `outils\pad.ps1`
+  (`cadence`: images sent).
 - Logitech's only developer channel is its Discord (https://discord.com/invite/etJCPZytHg); the `Logitech/actions-sdk`
   issues are closed. Posts there are prepared to the last detail and sent by the user.
