@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**AI Coding Agents** (plugin `TrinitePad`, project "NexusKeypad") and its AI connectors · Updated October 29, 2026
+**AI Coding Agents** (plugin `TrinitePad`, project "NexusKeypad") and its AI connectors · Updated December 22, 2026
 
 **The Plugin processes data locally and sends none of its session files, images or diagnostics to the Developer.**
 It has no account, analytics, telemetry, advertising or Developer-operated server. Actions that paste data or start
@@ -46,9 +46,19 @@ The Plugin reads data only to draw the keypad keys and to perform the action of 
 ## What the Plugin writes, on your computer only
 
 - `~/.nexus/trinite`: the last 5 screen captures and the last 5 phone photos with their reduced copies (older ones are
-  deleted), per-session hook activity under `claude`, `codex` and `antigravity`, and Claude usage percentages/reset
-  times with a session identifier in `quota-claude.json`. Codex callback diagnostics under `diagnostics/codex` keep
-  the event type, time and publication result, without prompt, answer text, tool arguments or transcript path.
+  deleted), per-session hook activity under `claude`, `codex` and `antigravity` (states, event types, times, and the
+  identifiers of the session, its turns, replies, sub-agents and tool calls), and Claude usage percentages/reset times
+  with a session identifier in `quota-claude.json`. Callback diagnostics under `diagnostics`, one file per session of each
+  AI, keep the event type, time and publication result, without prompt, answer text, tool arguments or transcript path.
+- `~/.nexus/trinite/api`, only with the Antigravity connector: `antigravity-conversations.json`, the list of your
+  Antigravity conversations (identifier, title, run state, last update, pinned or not; never their messages), replaced
+  every few seconds while Antigravity runs, and `antigravity-quota.json`, its usage percentages and reset times. The last
+  copy stays when Antigravity closes.
+- `~/.nexus/trinite/logs/hook.log` (and `hook.1.log`): the failures of the hook helper (AI, event, type of error, name of
+  the file concerned), without conversation text; at most 1 MB.
+- `%LOCALAPPDATA%\NexusKeypad\vues.json`: the identifiers of the conversations you looked at and when, for three days, so
+  that an alert already seen does not start again. `etats-en-direct.json`, in the same folder: your answer to an earlier
+  version's setup question, if you gave one.
 - **AI connections, only after setup is approved**: one NexusKeypad connector per installed AI, each with its skill,
   hooks and activation setting. The shared native helper is copied to
   `%LOCALAPPDATA%\NexusKeypad\hook\nexuskeypad-hook.exe`, with bundled connector templates and Claude's usage module
@@ -77,6 +87,10 @@ The Plugin reads data only to draw the keypad keys and to perform the action of 
   which can include conversation titles and file names. It stays on your computer.
 - `%LOCALAPPDATA%\NexusKeypad\logs\TrinitePad.log` (and `TrinitePad.1.log`): the same events, kept across restarts of
   the Logi Plugin Service, which recreates its own log each time; at most 4 MB. It stays on your computer.
+- The complete NexusKeypad edition only: `%LOCALAPPDATA%\NexusKeypad\logi-garde.txt`, the time it last restarted the Logi
+  Plugin Service; `%USERPROFILE%\.nexus\journal\keypad`, a usage journal with one line per key press (AI, key, duration,
+  result and a short cause, no title, text or path), which `NEXUS_JOURNAL=0` turns off; and, only when its local test
+  command asks for one, an image of the keypad's keys in `%LOCALAPPDATA%\NexusKeypad\captures`.
 - The Windows clipboard: Screen capture and Phone photo put the image in the clipboard before pasting it.
 
 ## Network

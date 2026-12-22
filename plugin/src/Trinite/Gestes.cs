@@ -732,7 +732,7 @@ namespace Loupedeck.TrinitePlugin
             // L'appui est pris par la fermeture ; un refus (fenêtre protégée) ou une fenêtre toujours là est journalisé.
             if (!PostMessage(fenetre, 0x0010, IntPtr.Zero, IntPtr.Zero) || !Attendre(() => !IsWindowVisible(fenetre), 2000)) // WM_CLOSE
             {
-                PluginLog.Warning($"fermeture de « {Uia.Titre(fenetre)} » non confirmée");
+                PluginLog.Warning("fermeture de la fenêtre de devant non confirmée"); // jamais son titre (objet d'un mail, conversation)
             }
 
             return true;
