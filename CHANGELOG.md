@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.12.3] - 2026-12-22
+
 ### Fixed
 - A question or a permission of Claude keeps blinking while its sub-agents work in the background: the sub-agent's next tool used to turn the key back to "working" although Claude was still waiting for you. A sub-agent's own permission request also stays after the end of Claude's turn, and each request made at the same time waits for its own answer.
 - A question or a permission keeps blinking until you answer or look at it (three days at most); it went out after 12 hours, even with the screen still off.
@@ -1280,7 +1282,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.2...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.3...HEAD
+[1.12.3]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.2...v1.12.3
 [1.12.2]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/pironjulien/NexusKeypad/compare/v1.11.3...v1.12.0
