@@ -8,7 +8,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The NexusKeypad edition's sources (common Nexus journal, Journal.cs), and the plugin's own version, which the
-         journal writes in `outil` when no installed package gives it (as in the Stream Deck edition). -->
+         journal writes in `outil` when no installed package gives it. -->
     <DefineConstants>$(DefineConstants);NEXUS</DefineConstants>
     <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\..\plugin\src\TrinitePadPlugin.csproj')), '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</Version>
     <!-- No packages.lock.json: the packages differ by machine (LogiPluginApi only without the Logi service, as in CI),

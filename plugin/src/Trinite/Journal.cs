@@ -1,4 +1,4 @@
-#if NEXUS || STREAMDECK
+#if NEXUS
 namespace Loupedeck.TrinitePlugin
 {
     using System;
@@ -8,7 +8,7 @@ namespace Loupedeck.TrinitePlugin
 
     // Journal commun des outils Nexus (NexusHarness\NexusShared\journal\FORMAT.md, produit « keypad ») : une ligne par
     // touche pressée dans %USERPROFILE%\.nexus\journal\keypad\<IA visée>\<AAAA-MM>.jsonl, pour la revue des outils.
-    // Seulement dans les éditions de Julien (NexusKeypad, Stream Deck) : rien dans les éditions du Marketplace.
+    // Seulement dans l'édition NexusKeypad : rien dans les éditions du Marketplace.
     // Jamais de titre de conversation, de texte ni de chemin : action = nom fixe de la touche, erreur = une cause fixe, ou
     // le type de l'exception suivi du début nettoyé de son message (Moteur.Cause). Local au PC, jamais envoyé ;
     // NEXUS_JOURNAL=0 le coupe. Jamais bloquant. Un appui sans IA visée va au journal du pad (Moteur.Terminer).
@@ -17,12 +17,8 @@ namespace Loupedeck.TrinitePlugin
         private static readonly String[] Agents = ["claude", "codex", "antigravity"];
         private static readonly String[] Applis = ["claude.exe", "codex.exe", "antigravity.exe"];
         private static readonly Object Verrou = new();
-#if STREAMDECK
-        private const String Cadre = "streamdeck";
-#else
         private const String Cadre = "logi";
-#endif
-        // Version du paquet installé (Plugins/<nom>/metadata), sinon celle de l'assemblage (Stream Deck).
+        // Version du paquet installé (Plugins/<nom>/metadata), sinon celle de l'assemblage (tests).
         private static readonly String? Outil = EtatPlugin.Version(
             Path.GetDirectoryName(Path.GetDirectoryName(typeof(Journal).Assembly.Location)) ?? "") is { Length: > 0 } version
                 ? version

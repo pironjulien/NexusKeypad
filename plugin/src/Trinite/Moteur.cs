@@ -598,7 +598,7 @@ namespace Loupedeck.TrinitePlugin
         internal static String Ignoree(Int32 touche)
         {
             PluginLog.Warning($"touche {touche + 1} ignorée : plugin en cours d'arrêt");
-#if NEXUS || STREAMDECK
+#if NEXUS
             if (touche < Capture)
             {
                 Journaliser(touche % 3, touche < 3 ? "head" : "usage", "✗", "plugin stopping", 0);
@@ -628,13 +628,13 @@ namespace Loupedeck.TrinitePlugin
             {
                 PluginLog.Warning($"touche {touche + 1} ({geste}) sans IA visée : {ResultatGeste(reussi, cause)}");
             }
-#if NEXUS || STREAMDECK
+#if NEXUS
             Journaliser(cible, geste, reussi, cause, ms);
 #endif
         }
 #endif
 
-#if NEXUS || STREAMDECK
+#if NEXUS
         // Ligne du journal commun pour un geste fini (Journal.cs), appelée par chaque appui ; testée telle quelle (les
         // gestes eux-mêmes touchent de vraies fenêtres). Sans cause : réussi ; cause d'un abandon sans échec explicite
         // (copie, collage) : échec.
