@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.12.5] - 2026-12-22
+
+### Changed
+- The privacy policy and the README no longer describe a fallback to Codex's voice chat, nor a restart of Codex: both are gone since 1.12.0.
+- Tomlyn 2.11.6 reads and writes Codex's configuration.
+
 ## [1.12.4] - 2026-12-22
 
 ### Fixed
@@ -1288,7 +1294,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.4...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.5...HEAD
+[1.12.5]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.4...v1.12.5
 [1.12.4]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.3...v1.12.4
 [1.12.3]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.2...v1.12.3
 [1.12.2]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.1...v1.12.2
