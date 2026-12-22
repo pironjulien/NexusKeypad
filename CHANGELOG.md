@@ -5,8 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.12.4] - 2026-12-22
+
 ### Fixed
 - The README's command that checks where a release was built now succeeds: it names NexusSystem, whose shared workflow signs the files.
+- While the phone is away, the keypad no longer starts two adb processes every few seconds: adb's own server tells it when a phone is plugged in or announces its wireless debugging, and the photo comes back just as fast.
 
 ## [1.12.3] - 2026-12-22
 
@@ -1285,7 +1288,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.3...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.4...HEAD
+[1.12.4]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.3...v1.12.4
 [1.12.3]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.2...v1.12.3
 [1.12.2]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.0...v1.12.1

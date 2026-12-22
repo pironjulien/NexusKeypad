@@ -28,7 +28,13 @@ namespace Loupedeck.TrinitePlugin
         // Dossiers que le téléphone surveille pour prévenir d'une nouvelle image (inotifyd : écriture finie, renommage).
         private static readonly String[] DossiersTelephone = ["/sdcard/DCIM/Camera", "/sdcard/DCIM/Screenshots", "/sdcard/Pictures/Screenshots"];
 
-        private static readonly String WifiNote = Path.Combine(Maison, ".nexus", "nexus-android", "wifi.json");
+        internal String WifiNote { private get; init; } = Path.Combine(Maison, ".nexus", "nexus-android", "wifi.json");
+
+        // Remplacés par les tests : l'heure, le lancement d'adb et le suivi de son serveur.
+        internal Func<DateTime> Maintenant { private get; init; } = () => DateTime.UtcNow;
+        internal Func<String, String, Int32, (Int32 Code, String Sortie)> Lancer { private get; init; } = Executer;
+        internal SuiviAdb Suivi { get; init; } = new(SuiviAdb.Port(Environment.GetEnvironmentVariable("ADB_SERVER_SOCKET"),
+            Environment.GetEnvironmentVariable("ANDROID_ADB_SERVER_ADDRESS"), Environment.GetEnvironmentVariable("ANDROID_ADB_SERVER_PORT")));
 
         // Formats que le presse-papiers sait décoder (System.Drawing : ni WebP ni HEIC).
         private static readonly String[] Images = [".jpg", ".jpeg", ".png"];
@@ -37,6 +43,10 @@ namespace Loupedeck.TrinitePlugin
         private readonly Object _connexion = new();
         private String? _adb;
         private DateTime _absentJusque = DateTime.MinValue;
+        private Boolean _absent; // la dernière recherche n'a pas trouvé le téléphone
+        private Boolean _muet; // adb n'a pas répondu à cette recherche : l'absence n'est pas sûre
+        private DateTime _cherche = DateTime.MinValue; // dernière recherche par adb.exe
+        private String? _noteLue; // note de nexus-android à cette recherche
         private readonly HashSet<String> _echouees = []; // adresses essayées en vain depuis la dernière liaison
         private String? _reconnue; // liaison Wi-Fi reconnue à son numéro de série, sur un port autre que celui noté
         private Process? _veilleur;
@@ -56,7 +66,7 @@ namespace Loupedeck.TrinitePlugin
                 return null;
             }
 
-            var (code, sortie) = Lancer(adb,
+            var (code, sortie) = this.Lancer(adb,
                 $"-s {serie} shell \"dumpsys notification --noredact | grep -E 'StatusBarNotification\\(pkg=com.google.android.(gm|apps.messaging) '\"", 8000);
             if (code is not (0 or 1)) // 1 : grep sans résultat
             {
@@ -81,7 +91,7 @@ namespace Loupedeck.TrinitePlugin
         // Le tour de 3 s est le filet de la veille (inotifyd) : tant qu'elle écoute, le téléphone prévient lui-même et le
         // filet ne sonde plus que toutes les 30 s (photo supprimée, événement manqué). Avant, « adb devices » puis « ls »
         // partaient toutes les 3 s en plus de la veille : deux processus et un aller-retour radio, environ 57 000 par jour.
-        private volatile Boolean _ecoute;
+        internal volatile Boolean _ecoute;
         private DateTime _sonde = DateTime.MinValue;
 
         internal static Boolean FiletDu(Boolean ecoute, TimeSpan depuisLaSonde) => !ecoute || depuisLaSonde >= TimeSpan.FromSeconds(30);
@@ -114,7 +124,7 @@ namespace Loupedeck.TrinitePlugin
 
             this._vu = DateTime.UtcNow;
 
-            var (code, sortie) = Lancer(adb, $"-s {serie} shell \"{CommandeDerniere}\"", 8000);
+            var (code, sortie) = this.Lancer(adb, $"-s {serie} shell \"{CommandeDerniere}\"", 8000);
             var chemin = sortie.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("/sdcard/", StringComparison.Ordinal));
             if (chemin is null || chemin == this.Derniere?.SurTelephone)
             {
@@ -129,7 +139,7 @@ namespace Loupedeck.TrinitePlugin
             if (!File.Exists(local))
             {
                 var partiel = $"{local}.{Guid.NewGuid():N}.part";
-                if (Lancer(adb, $"-s {serie} pull \"{chemin}\" \"{partiel}\"", 60000).Code != 0)
+                if (this.Lancer(adb, $"-s {serie} pull \"{chemin}\" \"{partiel}\"", 60000).Code != 0)
                 {
                     File.Delete(partiel);
                     return;
@@ -211,7 +221,7 @@ namespace Loupedeck.TrinitePlugin
                         var adb = this._adb ??= TrouverAdb();
                         var serie = adb is null ? null : this.Connecter(adb);
                         if (adb is not null && serie is not null
-                            && DossiersTelephone.Where(d => Lancer(adb, $"-s {serie} shell ls -d {d}", 5000).Sortie.Trim() == d).ToArray() is { Length: > 0 } dossiers)
+                            && DossiersTelephone.Where(d => this.Lancer(adb, $"-s {serie} shell ls -d {d}", 5000).Sortie.Trim() == d).ToArray() is { Length: > 0 } dossiers)
                         {
                             this.Ecouter(adb, serie, dossiers, nouvelle);
                         }
@@ -335,6 +345,7 @@ namespace Loupedeck.TrinitePlugin
         public void Dispose()
         {
             this._fini = true;
+            this.Suivi.Dispose();
             try
             {
                 this._veilleur?.Kill(true);
@@ -414,32 +425,74 @@ namespace Loupedeck.TrinitePlugin
         // Absent : nouvel essai dans 2 min, pour ne pas relancer un adb connect toutes les 3 s ; un port nouvellement
         // annoncé est essayé tout de suite (AEssayer).
         // Une seule reconnexion à la fois : le veilleur et le tour de 3 s se coupaient la liaison (disconnect de l'un).
-        private String? Connecter(String adb)
+        internal String? Connecter(String adb)
         {
             lock (this._connexion)
             {
-                return this.ConnecterSeul(adb);
+                var texte = this.LireNote();
+                var (maintenant, change) = (this.Maintenant(), this.Suivi.Change() || texte != this._noteLue);
+                if (this._absent && !this._ecoute && !change && !AChercher(maintenant, this._absentJusque, this._cherche, this.Suivi.Actif && !this._muet))
+                {
+                    return null;
+                }
+
+                (this._cherche, this._noteLue, this._muet) = (maintenant, texte, false);
+                var serie = this.ConnecterSeul(adb, texte);
+                this._absent = serie is null;
+                if (this._absent)
+                {
+                    this.Suivi.Ouvrir(); // après adb.exe, qui a démarré le serveur au besoin
+                }
+
+                return serie;
             }
         }
 
-        private String? ConnecterSeul(String adb)
+        // Téléphone absent et rien de changé : le serveur adb prévient (SuiviAdb), adb.exe n'est relancé qu'à la fin des
+        // 2 min d'attente. Sans ce suivi (serveur arrêté, adb ancien) ou si adb n'a pas répondu, toutes les 15 s. Avant,
+        // chaque tour lançait « adb devices » et « adb mdns services », sans fin : environ 250 liaisons fermées en attente sur le port 5037 (22/12).
+        // Pas d'espacement tant que la veille écoute : la liaison vit, « absent » vient d'un délai dépassé, et la photo que le
+        // téléphone annonce se cherche aussitôt (le filet ne passe alors que toutes les 30 s).
+        internal static Boolean AChercher(DateTime maintenant, DateTime absentJusque, DateTime cherche, Boolean suivi) =>
+            maintenant >= absentJusque || (!suivi && maintenant - cherche >= TimeSpan.FromSeconds(15));
+
+        private String LireNote()
+        {
+            try
+            {
+                return File.ReadAllText(this.WifiNote);
+            }
+            catch (Exception)
+            {
+                return ""; // pas encore de note : premier appareil branché
+            }
+        }
+
+        private String? ConnecterSeul(String adb, String texte)
         {
             String? connu = null, adresse = null;
             try
             {
-                using var note = JsonDocument.Parse(File.ReadAllText(WifiNote));
+                using var note = JsonDocument.Parse(texte);
                 connu = note.RootElement.TryGetProperty("serialno", out var s) ? s.GetString() : null;
                 adresse = note.RootElement.TryGetProperty("address", out var a) ? a.GetString() : null;
             }
             catch (Exception)
             {
-                // pas encore de note : premier appareil branché
+                // pas de note lisible : premier appareil branché
+            }
+
+            String Demander(String arguments, Int32 delai = 5000)
+            {
+                var (code, sortie) = this.Lancer(adb, arguments, delai);
+                this._muet |= code != 0;
+                return sortie;
             }
 
             List<String[]> appareils = [];
             String? Present()
             {
-                appareils = Lancer(adb, "devices", 5000).Sortie.Split('\n').Skip(1)
+                appareils = Demander("devices").Split('\n').Skip(1)
                     .Select(l => l.Split('\t', StringSplitOptions.TrimEntries)).Where(l => l.Length == 2).ToList();
                 var prets = appareils.Where(l => l[1] == "device").Select(l => l[0]).ToList();
                 return prets.FirstOrDefault(l => l == connu) ?? prets.FirstOrDefault(l => l == adresse)
@@ -450,7 +503,7 @@ namespace Loupedeck.TrinitePlugin
                     // Liaison déjà reconnue retenue : un seul getprop par nouveau port, pas un par tour.
                     ?? prets.FirstOrDefault(l => connu is not null && l == this._reconnue)
                     ?? (this._reconnue = prets.FirstOrDefault(l => connu is not null && l.Contains(':', StringComparison.Ordinal)
-                        && Lancer(adb, $"-s {l} shell getprop ro.serialno", 5000).Sortie.Trim() == connu))
+                        && Demander($"-s {l} shell getprop ro.serialno").Trim() == connu))
                     ?? (connu is null ? prets.FirstOrDefault() : null);
             }
 
@@ -461,18 +514,18 @@ namespace Loupedeck.TrinitePlugin
                 return serie;
             }
 
-            var enAttente = DateTime.UtcNow < this._absentJusque;
+            var enAttente = this.Maintenant() < this._absentJusque;
             // Liaison Wi-Fi endormie (« offline », vu sur un téléphone après une veille) : la relancer d'abord.
             if (!enAttente && appareils.Any(l => l[1] == "offline"))
             {
-                Lancer(adb, "reconnect offline", 10000);
+                this.Lancer(adb, "reconnect offline", 10000);
                 System.Threading.Thread.Sleep(1500);
                 serie = Present();
             }
 
             // Annonce mDNS du téléphone (son nom porte son numéro de série), lue au serveur adb du PC sans rien envoyer au
             // téléphone : lue aussi pendant l'attente, où seul un port nouveau est essayé.
-            var annonces = connu is null ? Array.Empty<String>() : Annonces(Lancer(adb, "mdns services", 10000).Sortie, connu);
+            var annonces = connu is null ? Array.Empty<String>() : Annonces(Demander("mdns services", 10000), connu);
             var candidates = AEssayer(adresse, annonces, this._echouees, enAttente);
             if (serie is null && enAttente && candidates.Count == 0)
             {
@@ -486,8 +539,8 @@ namespace Loupedeck.TrinitePlugin
                     continue; // liaison vivante (un autre appareil) : jamais coupée
                 }
 
-                Lancer(adb, $"disconnect {candidate}", 5000); // une liaison morte sur cette adresse bloquerait connect
-                Lancer(adb, $"connect {candidate}", 8000);
+                this.Lancer(adb, $"disconnect {candidate}", 5000); // une liaison morte sur cette adresse bloquerait connect
+                this.Lancer(adb, $"connect {candidate}", 8000);
                 serie = Present() ?? (appareils.Any(l => l[0] == candidate && l[1] == "device") ? candidate : null);
             }
 
@@ -496,7 +549,7 @@ namespace Loupedeck.TrinitePlugin
                 this._echouees.UnionWith(candidates);
                 if (!enAttente)
                 {
-                    this._absentJusque = DateTime.UtcNow.AddMinutes(2);
+                    this._absentJusque = this.Maintenant().AddMinutes(2);
                 }
             }
             else
@@ -541,7 +594,7 @@ namespace Loupedeck.TrinitePlugin
                 : null);
         }
 
-        private static (Int32 Code, String Sortie) Lancer(String exe, String arguments, Int32 delai)
+        private static (Int32 Code, String Sortie) Executer(String exe, String arguments, Int32 delai)
         {
             try
             {
