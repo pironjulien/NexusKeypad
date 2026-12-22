@@ -20,7 +20,9 @@ The Plugin reads data only to draw the keypad keys and to perform the action of 
   and the states written by the optional NexusKeypad plugin hooks in `~/.nexus/trinite`. Session identifiers, titles,
   states, event types and timestamps are used. Hook payloads may contain tool arguments or the last answer of a turn;
   the helper uses these to associate activity and distinguish a question from a finished turn, without storing the
-  prompt, tool arguments or answer text in its activity files or callback diagnostics.
+  prompt, tool arguments or answer text in its activity files or callback diagnostics. To match a permission request with your
+  answer, Claude's activity file keeps a shortened one-way fingerprint (SHA-256) of the tool calls that wait for you or
+  that just ended, never their content; the ended ones leave with the next activity after ten seconds.
 - **Usage quotas**: the percentages and reset times shown by each app (Claude's usage module, local desktop usage
   history or "Usage" button; Codex session logs; Antigravity's visible *View Usage*
   panel or *Settings › Models* page). Claude's displayed session identifies the account/organization so that quotas

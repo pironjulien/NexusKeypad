@@ -423,6 +423,8 @@ its own service under that app's privacy policy. See the [Privacy Policy](PRIVAC
   buttons in French or English too. With another app or Windows language these presses do nothing (a Claude head
   opens the app or its first conversation, the updates key ends on its failure mark); the states, alerts, Codex and
   Antigravity quotas, capture and the rest of page 2 do not depend on it.
+- Claude does not say when you refuse a permission: the key keeps blinking until the other tools it started at the same
+  time have finished, or until you look at the conversation.
 - The agents' apps change often; a new version can move a button the plugin relies on.
 - While the PC screen is off, Logi Options+ puts the keypad to sleep. The NexusKeypad edition keeps it lit (it restarts
   the plugin service with Logi's official tool, which keeps the keypad on without waking the screen) and shows a night

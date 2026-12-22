@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - An AI hook killed while writing its state no longer blocks that session for up to 30 seconds, and two simultaneous events can no longer take the session's lock together: Windows itself now holds the lock and gives it back. A hook that cannot get it gives up, and logs it, before the AI app cuts it.
 - The installer no longer takes a Marketplace edition of the same version for the complete one when it checks that Logi Options+ loaded it.
 
+### Changed
+- Dependencies: Tomlyn 2.11.2; NexusSystem's shared release workflows 1.12.7.
+
 ## [1.12.2] - 2026-12-21
 
 ### Fixed
