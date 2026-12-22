@@ -67,7 +67,10 @@ public sealed class EtatsTests
     [Fact]
     public void Etats_notes_par_les_hooks_expirent()
     {
-        // A question or an end stays 12 h, work 20 min (beyond that, the agent is dead).
+        // A question or a permission waits for the user (a night, a weekend); an end stays 12 h, work 2 h.
+        Vrai(Observateur.Traduire("wait", Maintenant.AddHours(-13)) == Etat.Attend, "question de 13 h : attend toujours");
+        Vrai(Observateur.Traduire("perm", Maintenant.AddHours(-60)) == Etat.Autorisation, "autorisation de deux jours et demi : attend toujours");
+        Vrai(Observateur.Traduire("perm", Maintenant.AddDays(-4)) == Etat.Repos, "autorisation de 4 jours : oubliée");
         Vrai(Observateur.Traduire("wait", Maintenant.AddMinutes(-1)) == Etat.Attend, "wait récent → attend");
         Vrai(Observateur.Traduire("ask", Maintenant.AddMinutes(-1)) == Etat.Travaille, "ask → travaille (boîte de fin pas encore posée)");
         Vrai(Observateur.Traduire("run", Maintenant.AddMinutes(-30)) == Etat.Travaille, "run de 30 min → travaille (commande longue)");

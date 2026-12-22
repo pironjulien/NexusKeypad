@@ -116,6 +116,34 @@
         ]
       }
     ],
+    "PostToolBatch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cmd.exe",
+            "args": [
+              "/d",
+              "/v:on",
+              "/c",
+              "cd",
+              "/d",
+              "!LOCALAPPDATA!\\NexusKeypad\\hook",
+              "2>nul",
+              "&&",
+              ".\\nexuskeypad-hook.exe",
+              "claude",
+              "PostToolBatch",
+              "||",
+              "exit",
+              "0"
+            ],
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Notification": [
       {
         "hooks": [

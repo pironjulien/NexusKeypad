@@ -358,7 +358,8 @@ namespace Loupedeck.TrinitePlugin
             return etat switch
             {
                 Etat.Travaille or Etat.EnFond when silence > TimeSpan.FromHours(2) => (Etat.Repos, depuis),
-                Etat.Fini or Etat.Attend or Etat.Autorisation when age > TimeSpan.FromHours(12) => (Etat.Repos, depuis),
+                Etat.Fini when age > TimeSpan.FromHours(12) => (Etat.Repos, depuis),
+                Etat.Attend or Etat.Autorisation when age > Fenetre => (Etat.Repos, depuis),
                 _ => (etat, depuis),
             };
         }
@@ -439,7 +440,7 @@ namespace Loupedeck.TrinitePlugin
             public (Etat, DateTime) Effectif(Boolean relais, DateTime maintenant, JsonElement? hook = null)
             {
                 var (etat, depuis) = this.FusionnerHook(hook, maintenant);
-                var ouvertes = this._questions.Values.Where(q => q >= this._debutTour && maintenant - q <= TimeSpan.FromHours(12)).ToList();
+                var ouvertes = this._questions.Values.Where(q => q >= this._debutTour && maintenant - q <= Fenetre).ToList();
                 return !relais && ouvertes.Count > 0 && etat is not (Etat.Autorisation or Etat.Travaille or Etat.Repos)
                     ? (Etat.Attend, ouvertes.Max())
                     : (etat, depuis);
@@ -472,8 +473,8 @@ namespace Loupedeck.TrinitePlugin
                     Etat? etat = h.GetProperty("state").GetString() switch
                     {
                         "run" when age < TimeSpan.FromHours(2) => Etat.Travaille,
-                        "perm" when age < TimeSpan.FromHours(12) => Etat.Autorisation,
-                        "wait" when age < TimeSpan.FromHours(12) => Etat.Attend,
+                        "perm" when age < Fenetre => Etat.Autorisation,
+                        "wait" when age < Fenetre => Etat.Attend,
                         "done" when age < TimeSpan.FromHours(12) => Etat.Fini,
                         "repos" or "end" => Etat.Repos,
                         _ => null,

@@ -19,7 +19,7 @@ namespace Loupedeck.TrinitePlugin
     public static class EtatsEnDirect
     {
         public static readonly String[] EvenementsClaude =
-            ["UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Notification", "PermissionRequest", "Elicitation", "ElicitationResult", "SubagentStop", "Stop", "StopFailure", "Interrupt", "SessionEnd"];
+            ["UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PostToolBatch", "Notification", "PermissionRequest", "Elicitation", "ElicitationResult", "SubagentStop", "Stop", "StopFailure", "Interrupt", "SessionEnd"];
 
         public static readonly String[] EvenementsAntigravity = ["PreInvocation", "PreToolUse", "PostToolUse", "Stop"];
 

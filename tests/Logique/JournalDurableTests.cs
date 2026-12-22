@@ -4,6 +4,8 @@ namespace NexusKeypad.Tests;
 
 // Logi recreates the plugin's own log on every load attempt (service start, update, and the refused second load right
 // after): the pad keeps its history in a log of its own, appended and capped.
+// The log is one for the whole process: these tests run alone. Beside other classes, whose code logs too, a line of theirs
+// held the file and a test failed (2026-12-01, 2026-12-22), or their line recreated the folder already removed.
 [Collection(nameof(JournalDurableTests))]
 public sealed class JournalDurableTests : IDisposable
 {
@@ -63,3 +65,6 @@ public sealed class JournalDurableTests : IDisposable
         Assert.False(File.Exists(chemin) && File.ReadAllText(chemin).Contains("code lancé par un test", StringComparison.Ordinal));
     }
 }
+
+[CollectionDefinition(nameof(JournalDurableTests), DisableParallelization = true)]
+public sealed class JournalSeul;

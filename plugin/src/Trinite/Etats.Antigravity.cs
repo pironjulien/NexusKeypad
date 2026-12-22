@@ -47,11 +47,11 @@ namespace Loupedeck.TrinitePlugin
             }
 
             // Liste illisible (sidecar arrêté ou désactivé) : les conversations connues par leurs hooks
-            // depuis moins de 12 h restent suivies (travail, question, fin), titre de sa note. Avec la barre, elle seule
+            // depuis moins de 3 jours restent suivies (travail, question, fin ; Traduire borne chacune), titre de sa note. Avec la barre, elle seule
             // fait foi : une conversation supprimée n'y revient pas.
             if (!this._barreAgyLue)
             {
-                foreach (var id in HooksRecents("antigravity", TimeSpan.FromHours(12))
+                foreach (var id in HooksRecents("antigravity", Fenetre)
                     .Where(i => !vues.Contains(i) && ConversationAntigravityPresente(i, ConversationsAgy, AnnotationsAgy)))
                 {
                     if (this.ConversationAgy(id, NoteAntigravity(id).Titre ?? "Antigravity", DateTime.MinValue, false) is { Etat: not Etat.Repos } c)

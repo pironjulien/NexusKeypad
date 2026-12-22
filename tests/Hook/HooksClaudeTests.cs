@@ -47,7 +47,7 @@ public sealed class HooksClaudeTests : IDisposable
     {
         var dossier = Directory.CreateDirectory(Path.Combine(this._profil, "local appdata", "NexusKeypad", "hook")).FullName;
         File.Copy(Entree.Hook, Path.Combine(dossier, "nexuskeypad-hook.exe"));
-        Assert.Equal(13, Hooks.Count);
+        Assert.Equal(14, Hooks.Count);
         foreach (var (evenement, groupes) in Hooks)
         {
             Assert.DoesNotContain("powershell", groupes!.ToJsonString(), StringComparison.OrdinalIgnoreCase);

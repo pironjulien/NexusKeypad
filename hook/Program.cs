@@ -23,7 +23,7 @@ public static class Program
     private static readonly string[] MotsDeLimite = ["rate limit", "rate_limit", "quota", "resource_exhausted", "429", "usage limit", "capacity"];
 
     // Boîte de fin de tour de l'appli : une question si « ask » est rempli.
-    private const string Choix = "mcp__ccd_turn__wrap_up";
+    internal const string Choix = "mcp__ccd_turn__wrap_up";
 
     public static int Main(string[] args)
     {
@@ -176,7 +176,7 @@ public static class Program
     };
 
     // « a or b or … » de Python, en texte (« str() » d'une valeur non textuelle).
-    private static string Texte(params JsonNode?[] noeuds)
+    internal static string Texte(params JsonNode?[] noeuds)
     {
         foreach (var n in noeuds)
         {
@@ -189,9 +189,9 @@ public static class Program
         return "";
     }
 
-    private static JsonObject Objet(JsonNode? n) => n as JsonObject ?? [];
+    internal static JsonObject Objet(JsonNode? n) => n as JsonObject ?? [];
 
-    private static string Outil(JsonObject charge) => Texte(charge["tool_name"], Objet(charge["toolCall"])["name"]);
+    internal static string Outil(JsonObject charge) => Texte(charge["tool_name"], Objet(charge["toolCall"])["name"]);
 
     // Texte du dernier message de l'assistant dans le journal du tour (fin du fichier seulement). Claude : lignes
     // {"type": "assistant", "message": {...}} ; Antigravity : {"type": "PLANNER_RESPONSE", "content": ...}, son
@@ -368,7 +368,9 @@ public static class Program
                 return genre == "permission_prompt" || message.Contains("permission", StringComparison.Ordinal) ? "perm" : null;
             }
             case "PermissionRequest":
-                return "perm"; // la boîte d'autorisation s'affiche (hook officiel, avant toute notification)
+                // la boîte d'autorisation s'affiche (hook officiel, avant toute notification) ; une question en passe aussi par là,
+                // déjà notée par son PreToolUse, et sa réponse change ses paramètres
+                return Questions.Contains(Outil(charge)) ? null : "perm";
             case "Elicitation":
                 return "wait"; // un serveur MCP pose une question
             case "ElicitationResult":
@@ -384,8 +386,10 @@ public static class Program
                 return outil == Choix && Vrai(Objet(charge["tool_input"])["ask"]) ? "ask" : "run";
             }
             case "PostToolUse" or "PostToolUseFailure":
-                // la boîte de fin pose sa question : « ask » doit tenir jusqu'au Stop
-                return Outil(charge) == Choix && Texte(precedent["state"]) == "ask" ? null : "run";
+                // la boîte de fin pose sa question : « ask » doit tenir jusqu'au Stop, même si cet événement s'écrit avant son
+                // PreToolUse (hooks en arrière-plan, à quelques millisecondes l'un de l'autre)
+                return Outil(charge) != Choix ? "run" : Texte(precedent["state"]) == "ask" ? null
+                    : evenement == "PostToolUse" && Vrai(Objet(charge["tool_input"])["ask"]) ? "ask" : "run";
             case "UserPromptSubmit" or "PreInvocation" or "PostInvocation":
                 return "run";
             case "Interrupt":
@@ -442,7 +446,7 @@ public static class Program
         }
     }
 
-    private static double Nombre(JsonNode? n) =>
+    internal static double Nombre(JsonNode? n) =>
         n is JsonValue v && v.TryGetValue<double>(out var d) ? d : 0;
 
     // Sous-agents Claude lancés en arrière-plan (outil Agent, « Task » de son ancien nom, run_in_background ou lancement
@@ -454,7 +458,10 @@ public static class Program
 
     private const double DureeAgent = 2 * 3600;
 
-    private static string IdAgent(string id) => id.StartsWith("agent-", StringComparison.Ordinal) ? id["agent-".Length..] : id;
+    // Une demande attend l'utilisateur trois jours au plus, comme sur le pad (Observateur.Fenetre).
+    private const double DureeDemande = 3 * 24 * 3600;
+
+    internal static string IdAgent(string id) => id.StartsWith("agent-", StringComparison.Ordinal) ? id["agent-".Length..] : id;
 
     // Textes d'une réponse d'outil (objet, tableau de blocs ou texte), mis bout à bout.
     private static void Textes(JsonNode? n, StringBuilder sortie)
@@ -514,6 +521,13 @@ public static class Program
             }
 
             return (id.Length > 0 ? [IdAgent(id)] : [], null);
+        }
+
+        if (evenement == "PostToolUse" && Outil(charge) == "TaskStop")
+        {
+            // Sous-agent arrêté par Claude : sa demande part avec lui, qu'un SubagentStop suive ou non.
+            var arrete = IdAgent(Texte(Objet(charge["tool_response"])["task_id"], Objet(charge["tool_input"])["task_id"]));
+            return (arrete.Length > 0 ? [arrete] : [], null);
         }
 
         if (evenement is not ("PreToolUse" or "PostToolUse" or "PostToolUseFailure") || !OutilsAgent.Contains(Outil(charge)))
@@ -753,11 +767,15 @@ public static class Program
             // qu'ajouter ou retirer des agents) ; l'état, lui, n'est jamais remplacé par un événement plus ancien.
             var anciens = Objet(precedent["agents"]);
             var agents = new JsonObject();
+            // Demandes en attente (Attentes.cs) : Claude seulement. Un sous-agent qui attend l'utilisateur ne donne plus signe :
+            // il reste suivi aussi longtemps que sa demande.
+            var attentes = agent == "claude" ? (JsonObject)Objet(precedent["pending"]).DeepClone() : [];
+            var demandeurs = Attentes.Demandeurs(attentes);
             foreach (var (cle, quand) in anciens)
             {
-                if (debut - Nombre(quand) < DureeAgent)
+                if (debut - Nombre(quand) < (demandeurs.Contains(cle) ? DureeDemande : DureeAgent))
                 {
-                    agents[cle] = Nombre(quand);
+                    agents[cle] = agent == "claude" && cle == Attentes.Acteur(charge) ? Math.Max(debut, Nombre(quand)) : Nombre(quand); // dernier signe de vie
                 }
             }
 
@@ -765,6 +783,36 @@ public static class Program
             foreach (var cle in retires)
             {
                 agents.Remove(cle);
+                if (cle != Attentes.Conversation)
+                {
+                    Attentes.Oublier(attentes, cle);
+                }
+            }
+
+            if (agent == "claude" && Attentes.SousAgentsFinis(evenement, charge))
+            {
+                foreach (var demandeur in Attentes.Demandeurs(attentes).Where(d => d != Attentes.Conversation))
+                {
+                    Attentes.Oublier(attentes, demandeur);
+                }
+
+                agents.Clear();
+            }
+
+            if (agent == "claude" && evenement is "Stop" or "StopFailure" or "UserPromptSubmit")
+            {                // Un appel d'Agent noté par son PreToolUse après sa réponse (hooks dans le désordre) restait suivi 2 h : au
+                // bout du tour, tous les appels ont leur réponse et les sous-agents leur identifiant.
+                foreach (var cle in agents.Select(a => a.Key).Where(c => c.StartsWith("tool:", StringComparison.Ordinal)).ToList())
+                {
+                    agents.Remove(cle);
+                }
+
+                // Le tour finit et un sous-agent attend encore : il travaille en arrière-plan, même lancé autrement que par
+                // l'outil Agent (workflow, message à un agent fini).
+                foreach (var demandeur in Attentes.Demandeurs(attentes).Where(d => d != Attentes.Conversation && !agents.ContainsKey(d)))
+                {
+                    agents[demandeur] = debut;
+                }
             }
 
             if (ajoute is not null && !agents.ContainsKey(ajoute))
@@ -784,12 +832,41 @@ public static class Program
             int Taches() => taches ??= agent == "claude"
                 ? TachesEnFond(Texte(charge["transcript_path"]), DateTimeOffset.FromUnixTimeMilliseconds((long)(debut * 1000)))
                 : 0;
+            var closes = agent == "claude" ? (JsonObject)Objet(precedent["closed"]).DeepClone() : [];
             string? etat;
             var attend = attendait;
             JsonObject contenu;
-            if (Nombre(precedent["at"]) > debut)
+            void Clore()
             {
-                if (!listeChangee || precedent["state"] is null)
+                if (agent == "claude")
+                {
+                    Attentes.Clore(closes, evenement, charge, debut);
+                }
+            }
+
+            bool Cloture() => !JsonNode.DeepEquals(closes, Objet(precedent["closed"]));
+            // Ordre des événements : celui de la conversation ne se compare qu'aux siens (« main_at »). Les hooks s'écrivent dans
+            // le désordre ; l'outil d'un sous-agent, parti juste après, faisait écarter une fin de tour ou une question.
+            var acteur = agent == "claude" ? Attentes.Acteur(charge) : "";
+            var datePrincipale = Nombre(precedent["main_at"]);
+            var enOrdre = acteur == Attentes.Conversation && datePrincipale > 0 && datePrincipale <= debut;
+            // « last » : dernier événement noté. « at » est la date de ce que montre la touche, celle de la demande en attente.
+            var dernier = Nombre(precedent["last"] ?? precedent["at"]);
+            if (dernier > debut && !enOrdre)
+            {
+                // Une demande écrite après un événement plus récent compte encore (hooks en arrière-plan, dans le désordre),
+                // sauf si sa réponse est déjà passée ; de même, la suite d'une demande l'efface.
+                var tardif = evenement is "PreToolUse" or "PermissionRequest" or "Elicitation" or "PostToolUse" or "PostToolUseFailure"
+                    ? EtatPour(evenement, charge, Attentes.Principal(precedent, attentes)) : null;
+                if (agent == "claude" && precedent["state"] is not null && Texte(precedent["state"]) != "end"
+                    && (evenement is "SubagentStop" or "PostToolBatch" or "ElicitationResult" || tardif == "run" || (Attentes.Demande(tardif) && !Attentes.Close(closes, evenement, charge, tardif!, debut))))
+                {
+                    Attentes.Suivre(attentes, evenement, charge, tardif, agents, debut, ancien: true);
+                }
+
+                var changees = !JsonNode.DeepEquals(attentes, Objet(precedent["pending"]));
+                Clore();
+                if ((!listeChangee && !changees && !Cloture()) || precedent["state"] is null)
                 {
                     raison = "older_event";
                     return false; // un événement parti après celui-ci a déjà écrit
@@ -797,7 +874,7 @@ public static class Program
 
                 etat = null;
                 contenu = new JsonObject { ["state"] = precedent["state"]!.DeepClone(), ["at"] = precedent["at"]!.DeepClone(), ["event"] = precedent["event"]?.DeepClone() };
-                if (attendait && agents.Count == 0 && Taches() == 0)
+                if (attendait && agents.Count == 0 && attentes.Count == 0 && Taches() == 0)
                 {
                     // Seule exception : l'état plus récent n'était « en fond » que pour ces agents (le tour de Claude est
                     // fini, un nouveau tour aurait effacé « awaiting ») ; sans eux ni commande en arrière-plan, la fin
@@ -806,11 +883,19 @@ public static class Program
                     contenu["event"] = evenement;
                     attend = false;
                 }
+
+                if (changees)
+                {
+                    var reste = Attentes.Premiere(attentes);
+                    contenu["state"] = reste?.Etat ?? (attend ? "bg" : attendait ? "done" : "run");
+                    contenu["at"] = reste?.At ?? Nombre(precedent["at"]);
+                }
+
             }
             else
             {
                 var reponse = "";
-                etat = evenement == "SessionEnd" ? "end" : EtatPour(evenement, charge, precedent, out reponse);
+                etat = evenement == "SessionEnd" ? "end" : EtatPour(evenement, charge, Attentes.Principal(precedent, attentes), out reponse);
                 if (evenement is "Stop" or "StopFailure" or "Interrupt" or "UserPromptSubmit" or "SessionEnd")
                 {
                     attend = false; // le tour (re)part ou se termine : la fin attendue est décidée ici
@@ -830,14 +915,37 @@ public static class Program
                     (etat, attend) = Taches() > 0 ? ("bg", true) : ("done", false);
                 }
 
-                if (etat is null && ((!listeChangee && attend == attendait) || precedent["state"] is null))
+                double? depuis = null; // date de la demande que montre la touche
+                if (agent == "claude")
+                {
+                    var avant = Objet(precedent["pending"]).Count;
+                    Attentes.Suivre(attentes, evenement, charge, etat, agents, debut);
+                    if (Attentes.Premiere(attentes) is { } premiere)
+                    {
+                        // La touche montre la demande la plus pressante, à la date où elle a été faite : déjà regardée, elle ne
+                        // se rallume pas. La question d'une fin de tour garde son état, donc sa note.
+                        if (evenement != "Stop" || etat != "wait")
+                        {
+                            etat = premiere.Etat == Texte(precedent["state"]) && premiere.At == Nombre(precedent["at"]) ? null : premiere.Etat;
+                            depuis = premiere.At;
+                        }
+                    }
+                    else if (avant > 0 && etat is null)
+                    {
+                        etat = attend ? "bg" : "run"; // la dernière demande est partie avec son sous-agent
+                    }
+                }
+
+                Clore();
+                var suiviChange = listeChangee || Cloture() || attend != attendait || !JsonNode.DeepEquals(attentes, Objet(precedent["pending"]));
+                if (etat is null && (!suiviChange || precedent["state"] is null))
                 {
                     return false;
                 }
 
                 contenu = etat is null
                     ? new JsonObject { ["state"] = precedent["state"]!.DeepClone(), ["at"] = precedent["at"]?.DeepClone(), ["event"] = precedent["event"]?.DeepClone() }
-                    : new JsonObject { ["state"] = etat, ["at"] = debut, ["event"] = evenement };
+                    : new JsonObject { ["state"] = etat, ["at"] = depuis ?? Math.Max(debut, dernier), ["event"] = evenement };
                 if (agent == "claude" && evenement == "Stop" && reponse.Length > 0)
                 {
                     contenu["reply"] = reponse; // rattache le résumé de fin de tour de l'appli à ce tour-ci
@@ -847,6 +955,30 @@ public static class Program
             if (agents.Count > 0)
             {
                 contenu["agents"] = agents;
+            }
+
+            if (agent == "claude")
+            {
+                contenu["last"] = Math.Max(debut, dernier);
+                if (acteur == Attentes.Conversation || datePrincipale > 0)
+                {
+                    contenu["main_at"] = acteur == Attentes.Conversation ? Math.Max(debut, datePrincipale) : datePrincipale;
+                }
+            }
+
+            if (attentes.Count > 0)
+            {
+                contenu["pending"] = attentes;
+            }
+
+            if (closes.Count > 0)
+            {
+                contenu["closed"] = closes;
+            }
+
+            if (etat is null && precedent["reply"] is { } gardee)
+            {
+                contenu["reply"] = gardee.DeepClone(); // même état, même tour : son résumé vaut toujours
             }
 
             if (attend)

@@ -69,6 +69,7 @@ public sealed class JournalCodexTests
         Vrai(Journal([debut, question, fin, Citee], false, instantJournal).Item1 == Etat.Attend, "citation dans une sortie d'outil → ne ferme rien");
         Vrai(Journal([debut, question, fin, Reprise], false, instantJournal.AddHours(13)).Item1 == Etat.Travaille,
             "question de plus de 12 h : effacée, le travail en cours se voit");
+        Vrai(Journal([debut, question, fin], false, instantJournal.AddHours(13)).Item1 == Etat.Attend, "question de la veille au soir, sans réponse : attend toujours");
         Vrai(Journal([debut, question, fin], true, instantJournal).Item1 == Etat.Fini, "chat du relais → jamais de question");
         Vrai(Journal([debut, Multi(), fin, ReponseA(Item(0))], false, instantJournal).Item1 == Etat.Attend, "deux questions, une seule répondue → question");
         Vrai(Journal([debut, Multi(), fin, ReponseA(Item(0)), ReponseA(Item(1))], false, instantJournal).Item1 == Etat.Fini, "les deux répondues l'une après l'autre → fermé");
@@ -145,7 +146,9 @@ public sealed class JournalCodexTests
             "Codex : état inconnu ignoré");
         Vrai(Fusion([debutHook], HookCodex("done", "Stop", heure: "21:01:00.000")) == Etat.Travaille,
             "Codex : horodatage futur ne crée pas une fausse fin");
-        Vrai(Fusion([debutHook], HookCodex("perm", "PermissionRequest"), quand: InstantJournal.AddHours(13)) == Etat.Travaille,
+        Vrai(Fusion([debutHook], HookCodex("perm", "PermissionRequest"), quand: InstantJournal.AddHours(13)) == Etat.Autorisation,
+            "Codex : autorisation de la veille au soir : attend toujours");
+        Vrai(Fusion([debutHook], HookCodex("perm", "PermissionRequest"), quand: InstantJournal.AddDays(4)) == Etat.Travaille,
             "Codex : hook expiré ne remplace pas le lecteur du journal");
         Vrai(Fusion([debutHook], HookCodex("done", "Stop")) == Etat.Fini,
             "Codex : Stop parent accélère la fin avant task_complete");

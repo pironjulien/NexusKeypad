@@ -68,9 +68,40 @@ public sealed class GardeLogiTests : IDisposable
         Assert.False(second.Relancer(connu: true, eteint: false));
         Assert.False(second.Relancer(connu: true, eteint: true));
 
-        this._heure += TimeSpan.FromSeconds(31);
+        this._heure += GardeLogi.Intervalle;
         Assert.False(second.Relancer(connu: true, eteint: false));
         Assert.True(second.Relancer(connu: true, eteint: true));
+    }
+
+    // Screen woken then turned off again right after a restart: the restart was dropped for good and the pad stayed dark,
+    // whatever Claude asked next. It now waits for its turn, once, and only if the screen is still off.
+    [Fact]
+    public void Extinction_trop_proche_de_la_precedente_relance_reportee_une_fois()
+    {
+        var garde = this.Charger();
+        garde.Relancer(connu: true, eteint: false);
+        Assert.True(garde.Relancer(connu: true, eteint: true));
+        this._heure += TimeSpan.FromSeconds(20);
+        garde.Relancer(connu: true, eteint: false);
+        Assert.False(garde.Relancer(connu: true, eteint: true));
+        this._heure += GardeLogi.Intervalle;
+        Assert.True(garde.Relancer(connu: true, eteint: true));
+        this._heure += GardeLogi.Intervalle;
+        Assert.False(garde.Relancer(connu: true, eteint: true));
+        Assert.True(GardeLogi.Intervalle > TimeSpan.FromSeconds(65), "Longer than the watch of the previous restart.");
+    }
+
+    // The restart of a pad that stayed mute on wake-up holds the same place for a minute: the next screen-off waits for it.
+    [Fact]
+    public void Extinction_juste_apres_une_relance_de_reveil_relance_reportee()
+    {
+        var garde = this.Charger();
+        garde.Relancer(connu: true, eteint: false);
+        garde.Noter();
+        this._heure += TimeSpan.FromSeconds(30);
+        Assert.False(garde.Relancer(connu: true, eteint: true));
+        this._heure += GardeLogi.Intervalle;
+        Assert.True(garde.Relancer(connu: true, eteint: true));
     }
 
     [Fact]

@@ -33,7 +33,7 @@ namespace Loupedeck.TrinitePlugin
         private Boolean _vuesChangees;
         private DateTime _vuesGardees = DateTime.MinValue;
 
-        // Regards gardés sur disque (24 h) : un redémarrage du plugin ou de Logi ne rallume pas une fin déjà vue (05/11).
+        // Regards gardés sur disque (3 jours, comme une demande) : un redémarrage du plugin ou de Logi ne rallume pas une fin déjà vue (05/11).
         private static String DossierVues => Path.Combine(Local, "NexusKeypad");
 
         private static String FichierVues => Path.Combine(DossierVues, "vues.json");
@@ -51,7 +51,7 @@ namespace Loupedeck.TrinitePlugin
                         if (p.Value.TryGetDouble(out var ms))
                         {
                             var quand = DateTimeOffset.FromUnixTimeMilliseconds((Int64)ms).UtcDateTime;
-                            if (DateTime.UtcNow - quand < TimeSpan.FromHours(24))
+                            if (DateTime.UtcNow - quand < Fenetre)
                             {
                                 vues[p.Name] = quand;
                             }
@@ -142,7 +142,7 @@ namespace Loupedeck.TrinitePlugin
 
             try
             {
-                var limite = DateTime.UtcNow - TimeSpan.FromHours(24);
+                var limite = DateTime.UtcNow - Fenetre;
                 var json = JsonSerializer.Serialize(this._vues.Where(v => v.Value > limite)
                     .ToDictionary(v => v.Key, v => new DateTimeOffset(v.Value, TimeSpan.Zero).ToUnixTimeMilliseconds()));
                 Directory.CreateDirectory(DossierVues);
@@ -303,7 +303,9 @@ namespace Loupedeck.TrinitePlugin
             var ouverte = Enumerable.Range(0, Processus.Length).Select(this.Lancee).ToArray();
             this.SuivreNonLusCodex();
             var selAgy = this._selectionAgy;
-            if (premier == Processus[2] && selAgy is not null)
+            // Écran éteint, personne ne regarde : la conversation laissée devant doit encore pouvoir appeler (22/12).
+            var eteint = this.EcranEteint();
+            if (!eteint && premier == Processus[2] && selAgy is not null)
             {
                 this.MarquerVu(2, selAgy);
             }
@@ -345,7 +347,6 @@ namespace Loupedeck.TrinitePlugin
 
             // Claude : le fichier du plugin Nexus Pad, toutes les 5 s, même Claude fermé (sa remise à zéro compte) ; sans lui,
             // le nom du bouton Utilisation, Claude ouvert.
-            var eteint = this.EcranEteint();
             if (Connecteurs.EvenementsActifs("claude") && this._tour % 5 == 1)
             {
                 try
@@ -413,7 +414,7 @@ namespace Loupedeck.TrinitePlugin
         };
 
         // États écrits par les hooks, un fichier par session, que rien ne retirait (772 fichiers en cinq semaines, dont
-        // 75 verrous de Codex). Un état n'est plus lu après 12 h (Traduire), une conversation après 3 jours (Fenetre) :
+        // 75 verrous de Codex). Un état n'est plus lu après 12 h (3 jours pour une demande, Traduire), une conversation après 3 jours (Fenetre) :
         // ceux de plus de 7 jours partent, au chargement du plugin. Un verrou ne part qu'avec son état (absent ou aussi
         // ancien) ; pris par un hook, sa suppression est refusée et il reste.
         internal static Int32 PurgerEtats(String racine, DateTime maintenantUtc)
@@ -501,8 +502,10 @@ namespace Loupedeck.TrinitePlugin
         {
             ("run" or "ask", _) when finTour > quand => Etat.Repos,
             ("bg", var age) when age < TimeSpan.FromHours(2) => Etat.EnFond,
-            ("wait", var age) when age < TimeSpan.FromHours(12) => Etat.Attend,
-            ("perm", var age) when age < TimeSpan.FromHours(12) => Etat.Autorisation,
+            // Une demande attend tant que l'utilisateur n'est pas revenu (une nuit, un week-end) : éteinte à 12 h, la touche
+            // cessait de clignoter à 10 h pour une autorisation de la veille au soir (20/12).
+            ("wait", var age) when age < Fenetre => Etat.Attend,
+            ("perm", var age) when age < Fenetre => Etat.Autorisation,
             ("error", var age) when age < TimeSpan.FromHours(12) => Etat.Erreur,
             ("limit", var age) when age < TimeSpan.FromHours(5) => Etat.Limite,
             // Une commande longue (compilation, essais) ne donne aucun signe pendant des dizaines de minutes : 2 h.

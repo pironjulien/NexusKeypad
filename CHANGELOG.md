@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- A question or a permission of Claude keeps blinking while its sub-agents work in the background: the sub-agent's next tool used to turn the key back to "working" although Claude was still waiting for you. A sub-agent's own permission request also stays after the end of Claude's turn, and each request made at the same time waits for its own answer.
+- A question or a permission keeps blinking until you answer or look at it (three days at most); it went out after 12 hours, even with the screen still off.
+- Antigravity calls again while the PC screen is off when its window was left in front: its conversation was taken for seen every second.
+- The keypad no longer stays dark when the screen turns off again within a minute of the previous time: the restart that keeps it lit is delayed instead of dropped (NexusKeypad edition).
 - Claude's hooks start again when the Windows profile folder holds a sign such as `&` or `^` (since 1.12.1, they silently did nothing there).
 - An AI hook killed while writing its state no longer blocks that session for up to 30 seconds, and two simultaneous events can no longer take the session's lock together: Windows itself now holds the lock and gives it back. A hook that cannot get it gives up, and logs it, before the AI app cuts it.
 - The installer no longer takes a Marketplace edition of the same version for the complete one when it checks that Logi Options+ loaded it.

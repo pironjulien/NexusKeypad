@@ -709,6 +709,7 @@ namespace Loupedeck.TrinitePlugin
                 else if (this._reveilPad.Muet(this._horloge.Elapsed.TotalSeconds, Volatile.Read(ref this._demande)))
                 {
                     PluginLog.Warning($"écran rallumé : le pad n'a demandé aucune image en {ReveilPad.Delai:0} s, service Logi relancé");
+                    this._gardeLogi.Noter();
                     GarderAllume(reveil: true);
                 }
 #endif
