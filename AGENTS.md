@@ -46,6 +46,8 @@
   A release is finished once it is installed and approved on both of the user's PCs (the second was forgotten for 1.12.2
   and 1.12.3, yellow triangles on 2026-12-22); over SSH, act in the user's session (interactive task), never session 0.
 - Options+ stuck on `Initializing application`: its agent hangs, without its pipe `logitech_kiros_agent-…` (2026-12-22).
+  Traced at a start on 2026-12-22: the pipe is there from sign-in and goes at the very second Remote Desktop takes over the
+  session opened on the PC itself; an agent restarted inside Remote Desktop survives later reconnections. The pad keeps working.
   Restart the `OptionsPlusUpdaterService` service (elevated): it starts the agent again; killing the agent alone is not
   enough. After an approval, the preview keeps its yellow triangles until Options+ is reopened: trust `outils\pad.ps1`
   (`cadence`: images sent).
