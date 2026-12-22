@@ -455,9 +455,9 @@ function Install-NexusKeypad {
     $Results['AI connections'] = Set-Connectors $hook -Update:$previous
     Say ''
     if ($Results['Keys'] -notin 'placed', 'already placed') {
-        Say 'Keys: in Logi Options+, open the MX Keypad, Customize keys, and drag Key 1 to Key 9 of the "AI agents" group onto page 1, then Key 10 to Key 18 onto page 2.'
+        Say 'Keys: in Logi Options+, open the MX Keypad, Customize keys, and drag Key 1 to Key 9 of the "Trinity" group onto page 1, then Key 10 to Key 18 onto page 2.'
     }
-    Say "AI connections: $($Results['AI connections']). Press an unplugged character to set up its connector again. A restart arrow means the app connection needs a restart; no shortcut editing is needed."
+    Say "AI connections: $($Results['AI connections']). Press an unplugged character to set up its connector again."
     # Files in place are not a running keypad: the installation ends on what the plugin service did with them.
     $version = [regex]::Match([IO.File]::ReadAllText((Join-Path $Target 'metadata\LoupedeckPackage.yaml')), '(?m)^version:\s*(\S+)').Groups[1].Value
     switch (Wait-PluginLoad $version $since) {

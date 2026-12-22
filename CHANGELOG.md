@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The installer names the "Trinity" group of keys as Logi Options+ shows it, and no longer mentions a restart arrow, gone since 1.12.0.
+
 ## [1.12.5] - 2026-12-22
 
 ### Changed
