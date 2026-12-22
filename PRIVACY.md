@@ -32,10 +32,9 @@ The Plugin reads data only to draw the keypad keys and to perform the action of 
   the buttons a key press uses.
 - **Screen** (Screen capture key, only when you press it): one capture of your screen.
 - **Microphone**: the Plugin never records audio itself. The microphone key uses Claude dictation, Codex dictation
-  when available, an Antigravity voice memo, or Windows voice typing. If Codex's dictation control is unavailable,
-  the fallback is Codex's native voice chat. That mode follows Codex's own conversation and transmission behavior;
-  it is not limited to leaving a transcription in an unsent text field. The app or Windows handles the audio under
-  its own privacy policy.
+  (through its dictation shortcut), an Antigravity voice memo, or Windows voice typing. If Codex's dictation shortcut
+  is missing, the key reports an error and starts nothing. The app or Windows handles the audio under its own privacy
+  policy.
 - **Phone** (only if an Android phone is reachable over adb, USB or wireless debugging, and only while the Plugin
   runs): to show the phone's latest photo on the Phone photo key, the Plugin watches the phone's camera and screenshot
   folders (`DCIM/Camera`, `DCIM/Screenshots`, `Pictures/Screenshots`) and copies each new photo or screenshot to your
@@ -102,7 +101,7 @@ it; Marketplace editions are updated through Logitech. The Plugin has no analyti
 and sends none of its session files, images or local diagnostics to the Developer.
 
 Screen capture and Phone photo paste an image without pressing Send. Dictation or voice recording is performed by
-the selected app or Windows; Codex voice chat can transmit as part of its native voice conversation. What those apps
+the selected app or Windows. What those apps
 do with text, images or audio is governed by their own privacy policies.
 
 ## Your data, your control

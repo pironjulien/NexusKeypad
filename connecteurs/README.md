@@ -19,7 +19,7 @@ Claude through its official plugin manager and a local `nexuskeypad` catalog, Co
 
 The build copies this directory next to `nexuskeypad-hook.exe`.
 
-The helper accepts `connecteur <claude|codex|antigravity> <status|enable|disable>`. `status` is read-only. Its `Pret` state is a configuration proof, not an end-to-end app proof: the keypad adds session/port checks and rejects unreadable profiles.
+The helper accepts `connecteur <claude|codex|antigravity> <status|enable|disable>`. `status` is read-only. Its `Pret` state is a configuration proof, not an end-to-end app proof: the keypad also checks the running app (and, for Antigravity, that its sidecar is publishing) and rejects unreadable profiles.
 
 Disabling a host plugin gates observation in the pad and the native completion notes of Claude and Antigravity, including callbacks already loaded by a running process. No Antigravity global hook is installed by the connector. Former Python sound hooks become silent after migration to prevent duplicate notes.
 

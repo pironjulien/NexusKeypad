@@ -147,10 +147,10 @@ one or the other. The [Marketplace editions](#other-editions) are the same code,
 - **Phone photo**: with an Android phone reachable over adb (USB or wireless debugging), the latest photo or
   screenshot of the phone; a press pastes it into the agent in front. **Without a phone**, the key is an animated
   clock with the date; a press opens the Windows notification center and calendar.
-- **Microphone** uses the control of the agent in front: Claude dictation, Codex dictation when available, or an
-  Antigravity voice memo. A second press stops that recording. Codex's native voice chat is the fallback when its
-  dictation control is unavailable; voice chat follows Codex's own conversation behavior and is not a promise of
-  draft-only transcription. With no agent in front, the key opens Windows voice typing (Win+H).
+- **Microphone** uses the control of the agent in front: Claude dictation, Codex dictation (through its dictation
+  shortcut), or an Antigravity voice memo. A second press stops that recording. If Codex's dictation shortcut is
+  missing, the key reports an error and starts nothing. With no agent in front, the key opens Windows voice typing
+  (Win+H).
 
 > [!NOTE]
 > Screen capture and Photo put the image in the clipboard and paste it; the keypad never presses Send.
@@ -207,7 +207,7 @@ and when one is missing the pad falls back to something useful instead of an emp
 | With | The pad gains | Without it |
 |---|---|---|
 | NexusKeypad connector (press its unplugged character to set up) | The AI's activity is connected to the pad, with setup and diagnostics under one name | The character offers setup; the app's existing data is not a verified full connection |
-| Local app connection (prepared by the keypad) | Codex conversations, usage view and dictation controls | An already running Codex without the connection shows a restart arrow; no shortcut editing is needed |
+| Codex's dictation shortcut (set by the connector if you have none) | The microphone key starts and stops Codex dictation | The microphone key reports an error in Codex; its conversations and quota do not depend on it |
 | Antigravity's NexusKeypad sidecar (set up with its connector) | Antigravity conversations, their run state and its 5-hour and weekly limits, whatever way Antigravity was started | Antigravity activity from its hooks only, no quota |
 | [NexusAndroid](https://github.com/pironjulien/NexusAndroid) (phone over adb) | The photo key pastes your phone's latest photo into the AI conversation; Messages badge from the phone | The photo key shows an animated clock and date (or your PC's latest screenshot); Messages counted from its open tab only |
 | [NexusRelay](https://github.com/pironjulien/NexusRelay) (Claude, Codex and Antigravity talk to each other) | Tiny messengers walk between Claude and Codex or Antigravity and give each other an electric shock while they work for Claude | Each agent works on its own; no runner |
@@ -269,14 +269,11 @@ means repair, and crossed eyes mean an error. Each character keeps its own face 
 to install or repair only that AI's connector while preserving other settings. Dialogs use English; no text covers the
 Relay mini characters.
 
-A small arrow inside the character indicates an open Codex without its local keypad connection (Antigravity never
-needs one: its sidecar starts with it). Only this situation
-can offer a separate restart, with consent and without forcing an app to close. Work, questions, permissions and
-dictation prevent it. Installing a connector never requires an already connected Codex or Antigravity to restart.
+An open Codex never needs a restart for the keypad, and Antigravity's sidecar starts with it.
 Claude's character stays ready at idle; the diagnostic separately records whether its first real activity event has
 been observed since setup. Codex's bundled hooks require Codex's own review and trust; its existing log reader keeps
 activity tracking available while review is pending. Hidden app windows reopen normally. Ordinary presses remain
-available with a partial connection and do not repeat the restart prompt.
+available with a partial connection.
 
 The normal character returns after configuration and the available running-app connection have been checked; real
 conversation states always take priority. This does not by itself prove microphone access or an authenticated account.
@@ -404,7 +401,6 @@ its own service under that app's privacy policy. See the [Privacy Policy](PRIVAC
   local plugin/cache/catalogue and activation setting, or Antigravity's plugin directory and activation setting.
   Other plugins and settings are preserved. Logi keeps a local plugin log; its name depends on the installed edition.
 - **Clipboard**: Screen capture and Photo put the image in the clipboard and paste it; the keypad does not press Send.
-  Codex voice chat, when used as the microphone fallback, follows Codex's own voice behavior.
 - **Remove the complete edition**: run the downloaded official installer as `pwsh -File .\get.ps1 -Remove`. It
   disconnects the NexusKeypad integrations it installed, removes the Logi plugin and its NexusKeypad key profile, and
   makes your own profile active again. If an AI app cannot be disconnected (its settings file is unreadable), the
@@ -418,7 +414,7 @@ its own service under that app's privacy policy. See the [Privacy Policy](PRIVAC
 
 - Built and tested on one setup (Windows 11 in French, MX Creative Keypad). The plugin finds some buttons by their
   label, in **French or English** for Claude (dictation, usage button and its quota fallback, the conversation title
-  that lets a head move to the next conversation, the scroll to the last message) and Codex (voice chat, dictation),
+  that lets a head move to the next conversation, the scroll to the last message),
   English for Antigravity, taken from the apps' own language files; the Store and Windows Update key finds their
   buttons in French or English too. With another app or Windows language these presses do nothing (a Claude head
   opens the app or its first conversation, the updates key ends on its failure mark); the states, alerts, Codex and

@@ -278,7 +278,7 @@ namespace Loupedeck.TrinitePlugin
             return false;
         }
 
-        // Dictée : une seule à la fois. S'il y en a une en cours n'importe où (dictée ou chat vocal de Codex, dictée de
+        // Dictée : une seule à la fois. S'il y en a une en cours n'importe où (dictée de Codex lancée par le pad, dictée de
         // Claude, mémo vocal d'Antigravity), cet appui l'arrête, même si l'utilisateur est passé sur une autre appli entre-temps
         // (le texte reste dans son champ, sans envoi) ; l'appui suivant en ouvre une sur l'appli affichée, par son propre
         // bouton micro. Aucune IA devant : la dictée Windows (Win+H) là où est le curseur.

@@ -2,7 +2,7 @@
 # 1. The plugin's five editions compile (NexusTest: no link set, no reload of the running plugin); PC Dashboard holds
 #    nothing of the agents; get.ps1 installs, places the keys and removes the complete edition in a test folder.
 # 2. dotnet test: the C# tests (xUnit v3, tests\*\*.Tests.csproj), from the root where global.json selects the runner.
-# 3. node --test: the pad's JavaScript (Antigravity's quota panel and navigation), without npm nor a real app.
+# 3. node --test: Claude's usage module (connecteurs/hooks/quota.ts and claude-quota), without npm nor a real app.
 # Everything built goes to ~\.nexus\build\nexuskeypad\test, nothing into OneDrive.
 [CmdletBinding()]
 param()

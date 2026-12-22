@@ -12,7 +12,7 @@
 1. Open an issue or a pull request against `main`. A change is accepted only when `test.ps1` passes: the CI
    (`.github/workflows/tests.yml`) runs that same script on every push and pull request.
 2. **Every new feature and every bug fix comes with its test**: C# changes in `tests/` (xUnit v3: `Logique` for the
-   rules and every key drawn, `Connecteurs`, `Isole` for the launchers, `Hook`), the pad's JavaScript in
+   rules and every key drawn, `Connecteurs`, `Isole` for the launchers, `Hook`), the TypeScript usage modules in
    `tests/*.cjs` (`node --test`). A fix starts with a test that fails without it.
 3. The five plugin editions must compile, and the PC Dashboard edition holds nothing of the AI agents: no name, string
    or function that reads or drives their apps (`test.ps1` checks the built DLL).
