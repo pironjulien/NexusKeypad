@@ -43,6 +43,8 @@
 - Logi Options+ 3.10 refused 1.12.1, then 1.12.2, until the user approved each in Options+: group fixes into few
   releases. The installer says when it is missing (exit code 3); never approve without the user's yes for that version.
   1.12.0 and earlier loaded without it: Logi Plugin Service 6.5, installed on 2026-12-17, came between the two.
+  A release is finished once it is installed and approved on both of the user's PCs (the second was forgotten for 1.12.2
+  and 1.12.3, yellow triangles on 2026-12-22); over SSH, act in the user's session (interactive task), never session 0.
 - Options+ stuck on `Initializing application`: its agent hangs, without its pipe `logitech_kiros_agent-…` (2026-12-22).
   Restart the `OptionsPlusUpdaterService` service (elevated): it starts the agent again; killing the agent alone is not
   enough. After an approval, the preview keeps its yellow triangles until Options+ is reopened: trust `outils\pad.ps1`
