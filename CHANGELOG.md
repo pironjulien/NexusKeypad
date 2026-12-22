@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The README's command that checks where a release was built now succeeds: it names NexusSystem, whose shared workflow signs the files.
+
 ## [1.12.3] - 2026-12-22
 
 ### Fixed

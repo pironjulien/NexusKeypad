@@ -7,7 +7,8 @@
 #
 # It downloads the latest release's NexusKeypad package (its hash is checked against the release's SHA256SUMS.txt
 # before extraction or execution; its build
-# provenance can be checked with `gh attestation verify <file> --repo pironjulien/NexusKeypad`), copies it into Logi
+# provenance can be checked with `gh attestation verify <file> --repo pironjulien/NexusKeypad
+# --signer-repo pironjulien/NexusSystem`), copies it into Logi
 # Options+'s plugin folder (%LOCALAPPDATA%\Logi\LogiPluginService\Plugins\NexusKeypad), where the Logi Plugin Service
 # loads it, then offers to place the 18 keys on their own "NexusKeypad" profile, made active (your own profile is left as
 # it is: switch back to it in Logi Options+ at any time; the plugin service restarts for a few seconds). It then sets up the NexusKeypad connector of each AI app found (Claude, Codex, Antigravity: plugin and

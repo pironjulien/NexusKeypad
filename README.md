@@ -79,7 +79,7 @@ $r = 'https://github.com/pironjulien/NexusKeypad/releases/latest/download'
 Invoke-WebRequest "$r/get.ps1" -OutFile get.ps1
 Invoke-WebRequest "$r/SHA256SUMS.txt" -OutFile SHA256SUMS.txt
 (Get-FileHash get.ps1 -Algorithm SHA256).Hash   # must match the get.ps1 line of SHA256SUMS.txt
-gh attestation verify get.ps1 --repo pironjulien/NexusKeypad   # optional: build provenance
+gh attestation verify get.ps1 --repo pironjulien/NexusKeypad --signer-repo pironjulien/NexusSystem   # optional: build provenance
 powershell -NoProfile -ExecutionPolicy Bypass -File .\get.ps1
 ```
 
@@ -356,7 +356,7 @@ with every key in place. Your own profiles are left as they are; switch between 
 Each [release](https://github.com/pironjulien/NexusKeypad/releases) carries the four packages (`.lplug4`: the three Marketplace editions and the complete edition), built by
 GitHub Actions from `main` (first published as a development pre-release `vX.Y.Z-dev.N`, then promoted unchanged to the
 stable `vX.Y.Z`), with `SHA256SUMS.txt` and a build provenance attestation
-(`gh attestation verify <file> --repo pironjulien/NexusKeypad`). Logi Options+ does not install a package opened
+(`gh attestation verify <file> --repo pironjulien/NexusKeypad --signer-repo pironjulien/NexusSystem`). Logi Options+ does not install a package opened
 from a file (double-clicking it does nothing): install from the Marketplace when you can. Developers can install a
 package with the official Logi Plugin Tool (`dotnet tool install -g LogiPluginTool`, then
 `logiplugintool install <file>`).
