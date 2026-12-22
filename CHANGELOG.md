@@ -19,7 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - The privacy policy lists every file the keypad keeps, including Antigravity's conversation list and the conversations already looked at.
-- Dependencies: Tomlyn 2.11.2; NexusSystem's shared release workflows 1.12.9.
+- Dependencies: Tomlyn 2.11.2; NexusSystem's shared release workflows 1.12.9. YamlDotNet, which Logi's API package asks for at build time only, is replaced by its fixed version (GHSA-r5w3-c3gf-w53h); it was never in the plugin.
 
 ## [1.12.2] - 2026-12-21
 

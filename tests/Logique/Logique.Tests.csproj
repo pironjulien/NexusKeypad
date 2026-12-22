@@ -39,6 +39,9 @@
   <!-- Without the Logi service (CI): the API published by Logitech and its dependencies (SkiaSharp 2.88.8). -->
   <ItemGroup Condition="!Exists('$(LogiService)PluginApi.dll')">
     <PackageReference Include="LogiPluginApi" Version="6.4.2.3567" />
+    <!-- LogiPluginApi asks for YamlDotNet 16.3.0, vulnerable (GHSA-r5w3-c3gf-w53h): the fixed version replaces it, and none of
+         its files is used here. To remove once LogiPluginApi asks for 18.1.2 or later. -->
+    <PackageReference Include="YamlDotNet" Version="18.1.2" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>
