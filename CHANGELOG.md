@@ -15,7 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The installer no longer takes a Marketplace edition of the same version for the complete one when it checks that Logi Options+ loaded it.
 
 ### Changed
-- Dependencies: Tomlyn 2.11.2; NexusSystem's shared release workflows 1.12.7.
+- Dependencies: Tomlyn 2.11.2; NexusSystem's shared release workflows 1.12.9.
 
 ## [1.12.2] - 2026-12-21
 
