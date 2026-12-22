@@ -70,7 +70,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          dotnet tool install -g LogiPluginTool --version 6.4.2.3599
+          dotnet tool install -g LogiPluginTool --version 6.5.0.3944
           $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
           $version = $env:VERSION
           foreach ($e in 'Marketplace', 'Poste', 'Complete', 'Nexus') { ./outils/paquet_marketplace.ps1 -Edition $e }
