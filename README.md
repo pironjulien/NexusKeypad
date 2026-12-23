@@ -299,12 +299,16 @@ it, and nothing else on the PC can drive it through the keypad.
 
 ## Other editions
 
+**AI Coding Agents** and **PC Dashboard** are under review by Logitech and not on the Marketplace yet; **AI Coding
+Agents + PC** is only published here, as a package. Until the first two are online, their packages install from a
+[GitHub release](#packages-from-a-github-release) too.
+
 <details><summary><b>Logitech Marketplace: AI Coding Agents (page 1 only)</b></summary>
 
 The Marketplace edition, **AI Coding Agents**, is the agents page alone (the 9 keys above), without page 2 and without
-the local test pipe. Install it from Logi Options+, then place its keys in one step with its ready profile (see
-*Ready profiles* below), or drag the actions **Key 1** to **Key 9** of the *Trinity* group onto the 9 keys, in order
-(the plugin decides what each place shows).
+the local test pipe. Once it is installed (from its package, or from Logi Options+ when Logitech has published it),
+place its keys in one step with its ready profile (see *Ready profiles* below), or drag the actions **Key 1** to **Key
+9** of the *Trinity* group onto the 9 keys, in order (the plugin decides what each place shows).
 
 Package it yourself with `pwsh -File outils\paquet_marketplace.ps1` (builds the Marketplace edition, packs it and
 checks it with the official Logi Plugin Tool). License terms: [EULA](EULA.md); data: [Privacy Policy](PRIVACY.md).
@@ -314,48 +318,51 @@ checks it with the official Logi Plugin Tool). License terms: [EULA](EULA.md); d
 <details><summary><b>Logitech Marketplace: PC Dashboard (page 2 only)</b></summary>
 
 The second Marketplace plugin, **PC Dashboard**, is page 2 alone (volume, mute, Gmail, Calendar, Messages, PC health,
-Store and Windows Update, a website key), without the agents. Install it from Logi Options+, then import its ready
-profile (Key 1 to Key 8 already placed) or drag **Key 1** to **Key 8** of the *PC Dashboard* group onto the keys, in
-order; either way, drag **Website** onto the last one: type the address it opens in its settings (no website is set by
-default; you can add several Website keys, each with its own address). Gmail and Messages badges come from their Chrome
-windows or tabs, then from an Android phone over adb if any.
+Store and Windows Update, a website key), without the agents. Once it is installed (from its package, or from Logi
+Options+ when Logitech has published it), import its ready profile (Key 1 to Key 8 already placed) or drag **Key 1** to
+**Key 8** of the *PC Dashboard* group onto the keys, in order; either way, drag **Website** onto the last one: type the
+address it opens in its settings (no website is set by default; you can add several Website keys, each with its own
+address). Gmail and Messages badges come from their Chrome windows or tabs, then from an Android phone over adb if any.
 
 Package it yourself with `pwsh -File outils\paquet_marketplace.ps1 -Edition Poste`. License terms:
 [EULA](EULA-PC-DASHBOARD.md); data: [Privacy Policy](PRIVACY-PC-DASHBOARD.md).
 
 </details>
 
-<details><summary><b>Logitech Marketplace: AI Coding Agents + PC (both pages)</b></summary>
+<details><summary><b>GitHub package only: AI Coding Agents + PC (both pages)</b></summary>
 
-**AI Coding Agents + PC** is both pages in one plugin, like the source build below without the local test pipe:
-install it instead of the two plugins above, then import its ready profile (both pages already placed) or drag **Key 1**
-to **Key 9** of the *Trinity* group onto page 1 and **Key 10** to **Key 17** onto page 2; either way, drag **Website**
-onto the last key: type the address it opens in its settings, as in PC Dashboard (no website is set by default).
-Package it yourself with `pwsh -File outils\paquet_marketplace.ps1 -Edition Complete`. Terms:
-[EULA](EULA-AI-AGENTS-PC.md); data: [Privacy Policy](PRIVACY-AI-AGENTS-PC.md).
+**AI Coding Agents + PC** is both pages in one plugin, like the source build below without the local test pipe. It is
+not on the Marketplace: install its package from a GitHub release instead of the two plugins above, then import its
+ready profile (both pages already placed) or drag **Key 1** to **Key 9** of the *Trinity* group onto page 1 and **Key
+10** to **Key 17** onto page 2; either way, drag **Website** onto the last key: type the address it opens in its
+settings, as in PC Dashboard (no website is set by default). Package it yourself with
+`pwsh -File outils\paquet_marketplace.ps1 -Edition Complete`. Terms: [EULA](EULA-AI-AGENTS-PC.md); data:
+[Privacy Policy](PRIVACY-AI-AGENTS-PC.md).
 
 </details>
 
-<details><summary><b>Ready profiles for the Marketplace editions</b></summary>
+<details><summary><b>Ready profiles for these editions</b></summary>
 
 Logitech does not let a plugin that works in every app ship a profile of its own (a general profile can hold other
 plugins' actions), so each [release](https://github.com/pironjulien/NexusKeypad/releases/latest) carries one ready
-profile per Marketplace edition, beside the packages: `TrinitePad_X_Y_Z.lp5` (AI Coding Agents),
-`PcDashboard_X_Y_Z.lp5` (PC Dashboard) and `AiAgentsPc_X_Y_Z.lp5` (AI Coding Agents + PC), listed in `SHA256SUMS.txt`
-and attested like them. Install the plugin from the Marketplace first, download its profile, then in Logi Options+
-select the keypad, click **+** on the profile bar and import the file: a new profile named after the plugin appears
-with every key in place. Your own profiles are left as they are; switch between them in Options+ at any time.
+profile per edition above, beside the packages: `TrinitePad_X_Y_Z.lp5` (AI Coding Agents), `PcDashboard_X_Y_Z.lp5` (PC
+Dashboard) and `AiAgentsPc_X_Y_Z.lp5` (AI Coding Agents + PC), listed in `SHA256SUMS.txt` and attested like them.
+Install the plugin first, download its profile, then in Logi Options+ select the keypad, click **+** on the profile bar
+and import the file: a new profile named after the plugin appears with every key in place. Your own profiles are left as
+they are; switch between them in Options+ at any time.
 
 </details>
 
+<a id="packages-from-a-github-release"></a>
+
 <details><summary><b>Packages from a GitHub release</b></summary>
 
-Each [release](https://github.com/pironjulien/NexusKeypad/releases) carries the four packages (`.lplug4`: the three Marketplace editions and the complete edition), built by
-GitHub Actions from `main` (first published as a development pre-release `vX.Y.Z-dev.N`, then promoted unchanged to the
-stable `vX.Y.Z`), with `SHA256SUMS.txt` and a build provenance attestation
-(`gh attestation verify <file> --repo pironjulien/NexusKeypad --signer-repo pironjulien/NexusSystem`). Logi Options+ does not install a package opened
-from a file (double-clicking it does nothing): install from the Marketplace when you can. Developers can install a
-package with the official Logi Plugin Tool (`dotnet tool install -g LogiPluginTool`, then
+Each [release](https://github.com/pironjulien/NexusKeypad/releases) carries the four packages (`.lplug4`: the three
+editions above and the complete edition), built by GitHub Actions from `main` (first published as a development
+pre-release `vX.Y.Z-dev.N`, then promoted unchanged to the stable `vX.Y.Z`), with `SHA256SUMS.txt` and a build
+provenance attestation
+(`gh attestation verify <file> --repo pironjulien/NexusKeypad --signer-repo pironjulien/NexusSystem`). Logi Options+ does not install a package opened from a file (double-clicking it does
+nothing): install the package with the official Logi Plugin Tool (`dotnet tool install -g LogiPluginTool`, then
 `logiplugintool install <file>`).
 
 </details>

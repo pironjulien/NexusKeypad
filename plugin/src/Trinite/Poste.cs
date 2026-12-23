@@ -205,9 +205,9 @@ namespace Loupedeck.TrinitePlugin
             return (store.Result, windows.Result);
         }
 
-        // Une page de mises à jour : ouverte derrière, son bouton de recherche cliqué (sauf si l'installation est déjà
-        // proposée), puis son bouton d'installation cliqué dès qu'il paraît, et vérifié parti (il disparaît) ; fenêtre
-        // réduite. À jour : un texte « à jour » affiché 8 s après la recherche (Windows Update). Le Store n'en affiche
+        // Une page de mises à jour : posée sur sa moitié d'écran, son bouton de recherche cliqué (sauf si l'installation est déjà
+        // proposée), puis son bouton d'installation cliqué dès qu'il paraît, et vérifié parti (il disparaît).
+        // À jour : un texte « à jour » affiché 8 s après la recherche (Windows Update). Le Store n'en affiche
         // aucun (une recherche vide finit en une seconde, sans trace) : à jour quand, 15 s après la recherche, son bouton
         // de recherche est de nouveau actif (grisé tant qu'elle tourne), sans mise à jour proposée (proposees) ni message
         // d'erreur (erreurs) ; sinon inconnue (relecture de Codex, 25/10). Appli encore suspendue (démarrage à froid lent :

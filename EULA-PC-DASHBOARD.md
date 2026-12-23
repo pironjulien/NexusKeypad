@@ -1,6 +1,6 @@
 # End User License Agreement
 
-**PC Dashboard** (plugin `PcDashboard`, project "NexusKeypad") · Updated November 8, 2026
+**PC Dashboard** (plugin `PcDashboard`, project "NexusKeypad") · Updated December 23, 2026
 
 This End User License Agreement ("EULA") is between you and **Julien Piron** ("the Developer"), the author and licensor
 of the PC Dashboard plugin for the Logi Plugin Service ("the Plugin"), whether you obtain it from the Logitech
@@ -43,11 +43,11 @@ counts, the date and time, the processor and memory load, and does only what the
 - **Gmail, Calendar, Messages, Website**: opens that page in front (its window if already open, otherwise a Google
   Chrome app window, otherwise your default browser); a second press while it is in front closes that window.
 - **PC health**: opens Windows Task Manager; a second press while it is in front closes it.
-- **Store and Windows Update**: one press updates your PC the way you would by hand. The Plugin opens the Microsoft
-  Store "Downloads and updates" page and the Settings "Windows Update" page behind your other windows, clicks their own
-  **check for updates** and **update all / download and install all** buttons when they appear, then closes a page that
-  is up to date and leaves one that is installing on screen; the key animates until both are done and shows the result. It uses no administrator rights, changes no setting, and
-  **never clicks restart**: Windows may still restart on its own schedule, according to your Windows Update settings.
+- **Store and Windows Update**: one press updates your PC the way you would by hand. The Plugin opens the Settings
+  "Windows Update" page on the left half of the screen and the Microsoft Store "Downloads and updates" page on the right
+  half, clicks their own **check for updates** and **update all / download and install all** buttons when they appear,
+  then closes a page that is up to date and leaves one that is installing on screen; the key animates until both are
+  done and shows the result. It uses no administrator rights, changes no setting, and **never clicks restart**: Windows may still restart on its own schedule, according to your Windows Update settings.
   If Windows has suspended the Store app, the Plugin resumes it through the documented Windows interface used by
   debuggers (`IPackageDebugSettings::Resume`), without any persistent change. The buttons are recognized in English
   and French Windows; in another language this key does nothing.
@@ -79,7 +79,8 @@ this EULA limits liability that cannot be limited under applicable law, includin
 
 ## 7. Updates and support
 
-Updates are published on the Logitech Marketplace and on GitHub. Support and bug reports:
+Updates are published on GitHub and, once Logitech has published the Plugin there, on the Logitech Marketplace.
+Support and bug reports:
 [GitHub issues](https://github.com/pironjulien/NexusKeypad/issues). Security issues: see the
 [security policy](https://github.com/pironjulien/NexusKeypad/blob/main/SECURITY.md). Support is offered on a
 best-effort basis, without any guaranteed response time.

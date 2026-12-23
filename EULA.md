@@ -1,6 +1,6 @@
 # End User License Agreement
 
-**AI Coding Agents** (plugin `TrinitePad`, project "NexusKeypad") · Effective October 25, 2026
+**AI Coding Agents** (plugin `TrinitePad`, project "NexusKeypad") · Updated December 23, 2026
 
 This End User License Agreement ("EULA") is between you and **Julien Piron** ("the Developer"), the author and licensor
 of the AI Coding Agents plugin for the Logi Plugin Service ("the Plugin"), whether you obtain it from the Logitech
@@ -66,7 +66,8 @@ statutory rights as a consumer.
 
 ## 7. Updates and support
 
-Updates are published on the Logitech Marketplace and on GitHub. Support and bug reports:
+Updates are published on GitHub and, once Logitech has published the Plugin there, on the Logitech Marketplace.
+Support and bug reports:
 [GitHub issues](https://github.com/pironjulien/NexusKeypad/issues). Security issues: see the
 [security policy](https://github.com/pironjulien/NexusKeypad/blob/main/SECURITY.md). Support is offered on a
 best-effort basis, without any guaranteed response time.

@@ -6,8 +6,8 @@ short note also plays when a task ends. The skill diagnoses, enables or disables
 
 ## Requirements
 
-Windows 10 or 11, Logi Options+ and a Logitech MX Creative Keypad with the NexusKeypad plugin (Logi Marketplace or
-[releases](https://github.com/pironjulien/NexusKeypad/releases)). This plugin's hooks run the small helper the
+Windows 10 or 11, Logi Options+ and a Logitech MX Creative Keypad with the NexusKeypad plugin (from its
+[GitHub releases](https://github.com/pironjulien/NexusKeypad/releases)). This plugin's hooks run the small helper the
 NexusKeypad plugin installs in `%LOCALAPPDATA%\NexusKeypad\hook`; without it they do nothing. It adds no MCP server.
 
 ## Privacy
