@@ -79,7 +79,7 @@ this EULA limits liability that cannot be limited under applicable law, includin
 
 ## 7. Updates and support
 
-Updates are published on GitHub and, once Logitech has published the Plugin there, on the Logitech Marketplace.
+Updates are published on GitHub.
 Support and bug reports:
 [GitHub issues](https://github.com/pironjulien/NexusKeypad/issues). Security issues: see the
 [security policy](https://github.com/pironjulien/NexusKeypad/blob/main/SECURITY.md). Support is offered on a

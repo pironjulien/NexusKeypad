@@ -110,11 +110,11 @@ latest release. The loaded version is in `~/.nexus/status/keypad.json` (read by 
 **Usage journal.** The complete edition also keeps a local usage journal, one line per key press in
 `%USERPROFILE%\.nexus\journal\keypad\<ai>\<YYYY-MM>.jsonl`: which key, which AI app it aimed at, how long it took,
 whether it worked and a short fixed cause when it did not (`not opened`, `paste failed`…). It never holds a
-conversation title, text or path, and never leaves your PC. Set `NEXUS_JOURNAL=0` to turn it off. The Marketplace
+conversation title, text or path, and never leaves your PC. Set `NEXUS_JOURNAL=0` to turn it off. The reduced
 editions have no such journal.
 
-The complete edition has its own plugin name, so Logi Options+ never mixes it up with a Marketplace edition: install
-one or the other. The [Marketplace editions](#other-editions) are the same code, split and trimmed to Logitech's rules
+The complete edition has its own plugin name, so Logi Options+ never mixes it up with a reduced edition: install
+one or the other. The [reduced editions](#other-editions) are the same code, split and trimmed to Logitech's rules
 (one function per plugin, no default website).
 
 ## Page 1: the agents
@@ -299,14 +299,13 @@ it, and nothing else on the PC can drive it through the keypad.
 
 ## Other editions
 
-**AI Coding Agents** and **PC Dashboard** are under review by Logitech and not on the Marketplace yet; **AI Coding
-Agents + PC** is only published here, as a package. Until the first two are online, their packages install from a
-[GitHub release](#packages-from-a-github-release) too.
+NexusKeypad is not on the Logitech Marketplace: its review does not take animated keys, which are the point of this
+plugin. The three reduced editions below are packages of each [GitHub release](#packages-from-a-github-release).
 
-<details><summary><b>Logitech Marketplace: AI Coding Agents (page 1 only)</b></summary>
+<details><summary><b>AI Coding Agents (page 1 only)</b></summary>
 
-The Marketplace edition, **AI Coding Agents**, is the agents page alone (the 9 keys above), without page 2 and without
-the local test pipe. Once it is installed (from its package, or from Logi Options+ when Logitech has published it),
+**AI Coding Agents** is the agents page alone (the 9 keys above), without page 2 and without
+the local test pipe. Once its package is installed,
 place its keys in one step with its ready profile (see *Ready profiles* below), or drag the actions **Key 1** to **Key
 9** of the *Trinity* group onto the 9 keys, in order (the plugin decides what each place shows).
 
@@ -315,11 +314,10 @@ checks it with the official Logi Plugin Tool). License terms: [EULA](EULA.md); d
 
 </details>
 
-<details><summary><b>Logitech Marketplace: PC Dashboard (page 2 only)</b></summary>
+<details><summary><b>PC Dashboard (page 2 only)</b></summary>
 
-The second Marketplace plugin, **PC Dashboard**, is page 2 alone (volume, mute, Gmail, Calendar, Messages, PC health,
-Store and Windows Update, a website key), without the agents. Once it is installed (from its package, or from Logi
-Options+ when Logitech has published it), import its ready profile (Key 1 to Key 8 already placed) or drag **Key 1** to
+**PC Dashboard** is page 2 alone (volume, mute, Gmail, Calendar, Messages, PC health,
+Store and Windows Update, a website key), without the agents. Once its package is installed, import its ready profile (Key 1 to Key 8 already placed) or drag **Key 1** to
 **Key 8** of the *PC Dashboard* group onto the keys, in order; either way, drag **Website** onto the last one: type the
 address it opens in its settings (no website is set by default; you can add several Website keys, each with its own
 address). Gmail and Messages badges come from their Chrome windows or tabs, then from an Android phone over adb if any.
@@ -431,7 +429,7 @@ its own service under that app's privacy policy. See the [Privacy Policy](PRIVAC
 - The agents' apps change often; a new version can move a button the plugin relies on.
 - While the PC screen is off, Logi Options+ puts the keypad to sleep. The NexusKeypad edition keeps it lit (it restarts
   the plugin service with Logi's official tool, which keeps the keypad on without waking the screen) and shows a night
-  sky; the Marketplace editions leave the keypad to Logi, so it turns off with the screen.
+  sky; the reduced editions leave the keypad to Logi, so it turns off with the screen.
 - Code comments and identifiers are in French.
 
 ## Development

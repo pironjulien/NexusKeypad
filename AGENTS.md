@@ -39,7 +39,8 @@
 - The pixel-art heads stay; no key, row or pad behaviour is added or replaced without the user's explicit request.
 - The keypad's purpose is the key that blinks when an AI waits for the user, above all while the PC screen is off: judge
   changes on that. Rejected (2026-12-22), not to be proposed again: the quota's consumption pace (it depends on the
-  model and the plan) and approve/deny keys (three AIs share the pad: no free key).
+  model and the plan) and approve/deny keys (three AIs share the pad: no free key). Rejected too (2026-12-23): more AIs
+  than the three (Claude, Codex, Antigravity), and the Logitech Marketplace, whose review takes no animated keys.
 - Logi Options+ 3.10 refused 1.12.1, then 1.12.2, until the user approved each in Options+: group fixes into few
   releases. The installer says when it is missing (exit code 3); never approve without the user's yes for that version.
   1.12.0 and earlier loaded without it: Logi Plugin Service 6.5, installed on 2026-12-17, came between the two.
