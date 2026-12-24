@@ -60,7 +60,7 @@ function Get-CimInstance([string]$ClassName, [string]$Filter) {
     if ($script:running) {
         foreach ($name in 'LogiPluginService.exe', 'LogiPluginServiceExt.exe') {
             [pscustomobject]@{ Name = $name; ProcessId = $(if ($script:started) { 4236 } elseif ($name -eq 'LogiPluginService.exe') { 1618 + 10 * $script:restarts } else { 2618 + 10 * $script:restarts });
-                ExecutablePath = $(if ($Case -eq 'foreign-process') { Join-Path $Root $name } else { Join-Path $serviceDirectory $name }) }
+                SessionId = 7; CreationDate = [datetime]'2026-12-22T20:25:10'; ExecutablePath = $(if ($Case -eq 'foreign-process') { Join-Path $Root $name } else { Join-Path $serviceDirectory $name }) }
         }
     }
 }
@@ -71,9 +71,9 @@ function Start-Process([string]$FilePath, [string]$ArgumentList, [string]$Window
     $script:events.Add('stop')
     # The Logi Options+ agent restarts a stopped service with new processes: once, or every time.
     # A service restarted by the agent may ignore a stop sent while it is still starting (09/11/2026).
-    if ($Case -eq 'agent-restart-forever' -or ($Case -in 'agent-restart', 'agent-restart-ignores-stop' -and $script:restarts -eq 0)) { $script:restarts++ }
+    if ($Case -eq 'agent-restart-forever' -or ($Case -in 'agent-restart', 'agent-restart-ignores-stop', 'agent-restart-never-stops' -and $script:restarts -eq 0)) { $script:restarts++ }
     elseif ($Case -eq 'agent-restart-ignores-stop' -and $script:events.Count -eq 2) { }
-    elseif ($Case -notin 'stop-failed', 'stop-unconfirmed') { $script:running = $false }
+    elseif ($Case -notin 'stop-failed', 'stop-unconfirmed', 'agent-restart-never-stops') { $script:running = $false }
     $process = [pscustomobject]@{ ExitCode = $(if ($Case -in 'stop-failed', 'stop-failed-after-stop') { 1 } else { 0 }); Completed = ($Case -ne 'stop-control-timeout') }
     $process | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { param($Milliseconds) return $Milliseconds -eq 30000 -and $this.Completed }
     $process | Add-Member -MemberType ScriptMethod -Name Dispose -Value { }
@@ -153,6 +153,9 @@ if ($Case -in 'success', 'agent-restart', 'agent-restart-ignores-stop', 'approva
         Assert (($told -match 'did not confirm') -eq ($Case -eq 'load-unconfirmed')) 'An unconfirmed loading, and only that, must be said.'
     }
 } else {
+    $remaining = { param($Service, $Extension, $First)
+        $facts = "session 7, started 2026-12-22T20:25:10, $First at the first stop"
+        '^' + [regex]::Escape("Logi plugin service did not stop after 6 stop commands sent from session $((Get-Process -Id $PID).SessionId). Still running: LogiPluginService.exe (PID $Service, $facts); LogiPluginServiceExt.exe (PID $Extension, $facts). Installation refused.") + '$' }
     $pattern = switch ($Case) {
         'bad-signature' { 'no valid Logitech signature' }
         'missing-tool' { 'component is missing' }
@@ -160,7 +163,9 @@ if ($Case -in 'success', 'agent-restart', 'agent-restart-ignores-stop', 'approva
         'stop-failed' { 'stop command failed' }
         'stop-failed-after-stop' { 'stop command failed' }
         'stop-control-timeout' { 'still running; its outcome is unknown' }
-        'stop-unconfirmed' { 'did not stop' }
+        # The refusal names each remaining process, whether the first stop already found it, and the script's own session.
+        'stop-unconfirmed' { & $remaining 1618 2618 'already there' }
+        'agent-restart-never-stops' { & $remaining 1628 2628 'not there' }
         'agent-restart-forever' { 'keeps restarting' }
         'start-refused' { 'could not start independently' }
         'start-unconfirmed' { 'did not start' }

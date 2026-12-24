@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- When Logi's plugin service does not stop, the installer's refusal now names each process still running (name, PID, Windows session, start time, already there or not at the first stop) and the session the installer runs in.
+- An end-of-turn note that cannot play while the Windows session is disconnected no longer fills the hook's log with warnings; any other failure is still logged.
 - The installer names the "Trinity" group of keys as Logi Options+ shows it, and no longer mentions a restart arrow, gone since 1.12.0.
 
 ## [1.12.5] - 2026-12-22

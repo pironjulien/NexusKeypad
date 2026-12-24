@@ -230,12 +230,17 @@ function Stop-Logi([int]$TimeoutSeconds = 15, [int]$QuietSeconds = 5, [int]$Atte
             # The stopped processes exit (a restarted service may already run beside them).
             $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
             $ignored = $false
-            while (@(Get-LogiPluginProcesses $runtime | Where-Object { $_.ProcessId -in $seen }).Count -gt 0) {
+            while (@(($left = @(Get-LogiPluginProcesses $runtime)) | Where-Object { $_.ProcessId -in $seen }).Count -gt 0) {
                 if ([DateTime]::UtcNow -ge $deadline) { $ignored = $true; break }
                 Start-Sleep -Milliseconds 100
             }
             if ($ignored) {
-                if ($attempt -ge $Attempts) { throw "Logi plugin service did not stop after $attempt stop commands. Installation refused." }
+                if ($attempt -ge $Attempts) {
+                    # Which processes outlived the stops, and from which session: three refusals on 22/12/2026 named none.
+                    $names = @($left | ForEach-Object {
+                        "$($_.Name) (PID $($_.ProcessId), session $($_.SessionId), started $('{0:s}' -f $_.CreationDate), $(if ($_.ProcessId -in $before.ProcessId) { 'already there' } else { 'not there' }) at the first stop)" }) -join '; '
+                    throw "Logi plugin service did not stop after $attempt stop commands sent from session $((Get-Process -Id $PID).SessionId). Still running: $names. Installation refused."
+                }
                 $seen += @(Get-LogiPluginProcesses $runtime | ForEach-Object ProcessId)
                 continue
             }

@@ -16,6 +16,7 @@ public sealed class LogiLifecycleTests
     [InlineData("stop-unconfirmed")]
     [InlineData("agent-restart")]
     [InlineData("agent-restart-ignores-stop")]
+    [InlineData("agent-restart-never-stops")]
     [InlineData("agent-restart-forever")]
     [InlineData("start-refused")]
     [InlineData("start-unconfirmed")]

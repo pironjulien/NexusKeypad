@@ -314,6 +314,41 @@ public sealed class SonTests : IDisposable
     }
 
     [Fact]
+    public void Une_note_non_jouee_n_est_notee_que_si_la_session_Windows_est_connectee()
+    {
+        var recu = Path.Combine(this._racine, "local", "NexusKeypad", "connecteurs", "etats", "antigravity.json");
+        var config = Path.Combine(this._racine, "profil", ".gemini", "config", "config.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(recu)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(config)!);
+        File.WriteAllText(config, "{\"plugins\":{\"nexus-keypad\":{\"enabled\":true}}}");
+        File.WriteAllText(recu, "{\"active\":true,\"hookOwner\":\"plugin\"}");
+        var journal = Path.Combine(this._racine, "hook.log");
+        var (actifAvant, cheminAvant) = (Loupedeck.TrinitePlugin.JournalHook.Actif, Loupedeck.TrinitePlugin.JournalHook.Chemin);
+        (Loupedeck.TrinitePlugin.JournalHook.Actif, Loupedeck.TrinitePlugin.JournalHook.Chemin) = (true, journal);
+        try
+        {
+            var ordre = new List<String>();
+            void Jouer(Boolean reussi, Int32 etat) => NexusKeypad.Hook.Son.Jouer("antigravity",
+                _ => { ordre.Add("note"); return reussi; }, () => { ordre.Add("session"); return etat; });
+
+            Jouer(reussi: true, etat: 0);
+            Verifier(String.Join(',', ordre) == "note" && !File.Exists(journal), "A played note reads no session state and logs nothing.");
+            Jouer(reussi: false, etat: NexusKeypad.Hook.Son.SessionDeconnectee);
+            Verifier(String.Join(',', ordre) == "note,note,session" && !File.Exists(journal), "Disconnected session: the note is tried first, its failure is not logged.");
+            Jouer(reussi: false, etat: 0);
+            Jouer(reussi: false, etat: -1);
+            Verifier(File.ReadAllLines(journal).Count(l => l.Contains("note de fin de tour non jouée", StringComparison.Ordinal)) == 2,
+                "Connected session, or an unreadable state: the failure stays logged.");
+        }
+        finally
+        {
+            (Loupedeck.TrinitePlugin.JournalHook.Actif, Loupedeck.TrinitePlugin.JournalHook.Chemin) = (actifAvant, cheminAvant);
+        }
+
+        Verifier(NexusKeypad.Hook.Son.EtatSession() is >= 0 and <= 9, "Windows gives the state of this process's session.");
+    }
+
+    [Fact]
     public void Deux_notes_WAV_distinctes_embarquees()
     {
         using var wav = typeof(HookProgram).Assembly.GetManifestResourceStream("NexusKeypad.Hook.antigravity.wav");
