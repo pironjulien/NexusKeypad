@@ -244,7 +244,7 @@ namespace Loupedeck.TrinitePlugin
         {
             try
             {
-                return File.Exists(chemin) ? JsonNode.Parse(File.ReadAllText(chemin, Encoding.UTF8).TrimStart('﻿')) as JsonObject : new JsonObject();
+                return File.Exists(chemin) ? JsonNode.Parse(Connecteurs.LireTexte(chemin)) as JsonObject : new JsonObject();
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {

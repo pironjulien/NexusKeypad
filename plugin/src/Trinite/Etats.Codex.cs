@@ -105,7 +105,7 @@ namespace Loupedeck.TrinitePlugin
                 {
                     try
                     {
-                        using var doc = JsonDocument.Parse(File.ReadAllText(fichier));
+                        using var doc = JsonDocument.Parse(Connecteurs.LireTexte(fichier));
                         if (doc.RootElement.TryGetProperty("conversation", out var c) && c.GetString() is { Length: > 0 } conversation)
                         {
                             ids.Add(conversation);
@@ -120,7 +120,7 @@ namespace Loupedeck.TrinitePlugin
                 var possedes = Path.Combine(racine, "state", "codex-owned.json");
                 if (File.Exists(possedes))
                 {
-                    using var doc = JsonDocument.Parse(File.ReadAllText(possedes));
+                    using var doc = JsonDocument.Parse(Connecteurs.LireTexte(possedes));
                     if (doc.RootElement.TryGetProperty("threads", out var fils) && fils.ValueKind == JsonValueKind.Object)
                     {
                         foreach (var fil in fils.EnumerateObject())

@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- A permission or a question of an AI is no longer lost when it comes at the very moment the app saves its settings: the hook then took its connector for switched off and dropped the event without a trace. It now reads the settings again for up to 300 ms.
+- The keypad and its hooks read Claude's, Codex's and Antigravity's files while the app has them open, and no longer refuse the app a write in place during that read.
+- A phone screenshot whose name holds an accent or a non-Latin letter (*Téléphone*, *Paramètres*…) reaches the photo key: its name was read in the wrong encoding, so its copy failed at every try and the key kept the previous photo.
 - When Logi's plugin service does not stop, the installer's refusal now names each process still running (name, PID, Windows session, start time, already there or not at the first stop) and the session the installer runs in.
 - An end-of-turn note that cannot play while the Windows session is disconnected no longer fills the hook's log with warnings; any other failure is still logged.
 - The installer names the "Trinity" group of keys as Logi Options+ shows it, and no longer mentions a restart arrow, gone since 1.12.0.

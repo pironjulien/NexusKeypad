@@ -130,7 +130,7 @@ namespace Loupedeck.TrinitePlugin
                 {
                     try
                     {
-                        using var doc = JsonDocument.Parse(File.ReadAllText(fichier));
+                        using var doc = JsonDocument.Parse(Connecteurs.LireTexte(fichier));
                         var r = doc.RootElement;
                         if (r.ValueKind == JsonValueKind.Object && r.TryGetProperty("at", out var at)
                             && at.ValueKind == JsonValueKind.Number && at.TryGetDouble(out var secondes)

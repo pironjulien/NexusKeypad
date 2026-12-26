@@ -85,7 +85,7 @@ namespace Loupedeck.TrinitePlugin
                 }
 
                 this._nonLusCodexEcrit = ecrit;
-                var nonLus = ecrit == DateTime.MinValue ? null : NonLusCodex(File.ReadAllText(fichier));
+                var nonLus = ecrit == DateTime.MinValue ? null : NonLusCodex(Connecteurs.LireTexte(fichier));
                 if (this._nonLusCodex is { } anciens && nonLus is not null)
                 {
                     foreach (var id in anciens.Where(i => !nonLus.Contains(i)))

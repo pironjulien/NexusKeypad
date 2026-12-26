@@ -248,7 +248,7 @@ namespace Loupedeck.TrinitePlugin
                     return null;
                 }
 
-                using var doc = JsonDocument.Parse(File.ReadAllText(fichier));
+                using var doc = JsonDocument.Parse(Connecteurs.LireTexte(fichier));
                 var r = doc.RootElement;
                 if (r.GetProperty("session").GetString() is not String session || !PublicationQuotaClaudeAcceptee(session, this._orgParCliClaude, this._orgQuotaClaude))
                 {
@@ -436,7 +436,7 @@ namespace Loupedeck.TrinitePlugin
                 {
                     var fiche = Path.Combine(org, sessionAffichee + ".json");
                     if (!File.Exists(fiche)) { continue; }
-                    using var doc = JsonDocument.Parse(File.ReadAllText(fiche));
+                    using var doc = JsonDocument.Parse(Connecteurs.LireTexte(fiche));
                     if (!doc.RootElement.TryGetProperty("sessionId", out var id) || id.ValueKind != JsonValueKind.String || id.GetString() != sessionAffichee)
                     {
                         continue;
@@ -465,7 +465,7 @@ namespace Loupedeck.TrinitePlugin
                 var org = OrganisationHistoriqueClaude(dossier, compte, sessionAffichee);
                 if (org is null) { return null; }
                 var fichier = Path.Combine(dossier, "plan-usage-history.json");
-                return QuotaHistoriqueClaude(File.ReadAllText(fichier), maintenantUtc, org, out dateEchantillon);
+                return QuotaHistoriqueClaude(Connecteurs.LireTexte(fichier), maintenantUtc, org, out dateEchantillon);
             }
             catch (Exception)
             {

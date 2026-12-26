@@ -142,10 +142,42 @@ namespace Loupedeck.TrinitePlugin
             return reste;
         }
 
-        private static JsonObject LireJson(String chemin) => File.Exists(chemin)
-            ? JsonNode.Parse(File.ReadAllText(chemin, Encoding.UTF8).TrimStart('\uFEFF')) as JsonObject
-                ?? throw new InvalidDataException("Le fichier de réglages doit contenir un objet JSON.")
-            : new JsonObject();
+        // Fichier d'une autre appli, lu sans la gêner ni l'attendre : partage complet. File.ReadAllText refuse tout écrivain :
+        // la lecture échouait pendant que l'appli enregistrait, et son écriture sur place était refusée pendant la lecture.
+        // Seulement pour lire : un texte que le connecteur récrit ensuite et qui, coupé, resterait valable (config.toml,
+        // keybindings.json) se lit par File.ReadAllText, qui refuse un fichier en cours d'écriture.
+        internal static String LireTexte(String chemin) => Encoding.UTF8.GetString(LireOctets(chemin)).TrimStart('\uFEFF');
+
+        private static Byte[] LireOctets(String chemin)
+        {
+            using var flux = new FileStream(chemin, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var octets = new MemoryStream();
+            flux.CopyTo(octets);
+            return octets.ToArray();
+        }
+
+        // Réglages que leur appli est en train d'enregistrer (fichier pris, ou vide ou coupé et écrit à l'instant) : relus
+        // pendant 300 ms au plus. Un seul essai faisait croire le connecteur coupé : l'événement du hook (une autorisation,
+        // une question) était perdu sans trace. Un fichier abîmé pour de bon échoue tout de suite, comme avant.
+        private const Int32 EssaisReglages = 10;
+
+        private static JsonObject LireJson(String chemin)
+        {
+            for (var essai = 1; ; essai++)
+            {
+                if (!File.Exists(chemin)) { return new JsonObject(); }
+                try
+                {
+                    return JsonNode.Parse(LireTexte(chemin)) as JsonObject
+                        ?? throw new InvalidDataException("Le fichier de réglages doit contenir un objet JSON.");
+                }
+                catch (Exception ex) when (essai < EssaisReglages && (ex is IOException or UnauthorizedAccessException
+                    || (ex is System.Text.Json.JsonException && (DateTime.UtcNow - File.GetLastWriteTimeUtc(chemin)).Duration() < TimeSpan.FromSeconds(2))))
+                {
+                    System.Threading.Thread.Sleep(30);
+                }
+            }
+        }
 
         private static JsonObject Objet(JsonObject parent, String cle)
         {
@@ -167,7 +199,7 @@ namespace Loupedeck.TrinitePlugin
 
         private static Boolean FichiersConformes(JsonObject fichiers, Boolean communs = false) => fichiers.All(fichier =>
             Autorise(fichier.Key) && (!communs || FichierCommun(fichier.Key)) && File.Exists(fichier.Key)
-                && Empreinte(File.ReadAllBytes(fichier.Key)) == fichier.Value?.GetValue<String>());
+                && Empreinte(LireOctets(fichier.Key)) == fichier.Value?.GetValue<String>());
 
         private static Boolean Present(Int32 agent) => Directory.Exists(agent switch { 0 => Claude, 1 => Codex, _ => Gemini });
 
@@ -240,7 +272,7 @@ namespace Loupedeck.TrinitePlugin
         {
             var chemin = Path.Combine(Codex, "config.toml");
             if (!File.Exists(chemin)) { return false; }
-            var plugins = Table(LireToml(File.ReadAllText(chemin)), "plugins");
+            var plugins = Table(LireToml(LireTexte(chemin)), "plugins");
             var plugin = plugins is null ? null : Table(plugins, identite);
             return plugin is not null && plugin.TryGetValue("enabled", out var valeur) && valeur is true;
         }
@@ -495,7 +527,7 @@ namespace Loupedeck.TrinitePlugin
 
                     if (agent == 1)
                     {
-                        var texte = File.ReadAllText(Path.Combine(Codex, "config.toml"));
+                        var texte = LireTexte(Path.Combine(Codex, "config.toml"));
                         if (CodexDoublons(texte, recu["identity"]!.GetValue<String>()).Length > 0)
                         {
                             return new(EtatConnexion.Reparer, "Un autre plugin nexus-keypad est actif dans Codex : ses hooks doubleraient ceux du connecteur.");
@@ -553,7 +585,7 @@ namespace Loupedeck.TrinitePlugin
                 }
                 else if (agent == 1)
                 {
-                    selection = PluginCodexNexus(File.ReadAllText(Path.Combine(Codex, "config.toml")));
+                    selection = PluginCodexNexus(LireTexte(Path.Combine(Codex, "config.toml")));
                     attendus = FichiersCodexNexus;
                     actif = CodexActif(identite) && selection is { Dossier: not null };
                 }

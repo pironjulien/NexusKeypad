@@ -141,6 +141,30 @@ public sealed class QuotaTests
     }
 
     [Fact]
+    public void Lire_les_fichiers_de_Claude_ne_le_gene_pas_et_ne_l_attend_pas()
+    {
+        // Claude keeps its files open while it writes them: the pad asked Windows for a read that no writer may share, so its
+        // own read failed, and a write in place made during it was refused to Claude.
+        var dossier = Directory.CreateTempSubdirectory("nexus-quota-partage").FullName;
+        try
+        {
+            var org = Directory.CreateDirectory(Path.Combine(dossier, "claude-code-sessions", "compte", "org")).FullName;
+            var fiche = Path.Combine(org, "local_a.json");
+            var historique = Path.Combine(dossier, "plan-usage-history.json");
+            File.WriteAllText(fiche, """{"sessionId":"local_a"}""");
+            File.WriteAllText(historique, Historique(Echantillon("org", 9, 21)));
+            using var ficheOuverte = new FileStream(fiche, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            using var historiqueOuvert = new FileStream(historique, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            Vrai(Egale(Observateur.QuotaHistoriqueClaudeCompte(dossier, "compte", MaintenantClaude, "local_a"), .09, .21),
+                "L'historique reste lisible pendant que Claude l'a ouvert.");
+        }
+        finally
+        {
+            Directory.Delete(dossier, true);
+        }
+    }
+
+    [Fact]
     public void Quota_Claude_historique_ancien_cede_a_la_lecture_en_direct()
     {
         // 06/11/2026 : l'historique de l'appli datait de 11 h 43 (35 %) quand le bouton Utilisation disait 51 % ; le pad

@@ -100,6 +100,36 @@ public sealed class ExecutableTests : IDisposable
         }
     }
 
+    // The hook reads the AI app's own settings before each event (is the connector still on?). While the app was saving
+    // them, that read failed or met half a file, "off" was the answer, and a permission or a question was lost in silence.
+    [Theory]
+    [InlineData("ouvert")]
+    [InlineData("incomplet")]
+    public async Task Reglages_en_cours_d_ecriture_ne_perdent_pas_l_evenement(String cas)
+    {
+        var recus = Path.Combine(this._d, "local", "NexusKeypad", "connecteurs", "etats");
+        Directory.CreateDirectory(recus);
+        File.WriteAllText(Path.Combine(recus, "claude.json"), """{"active":true,"identity":"nexus-keypad@nexus-plugins"}""");
+        var reglages = Path.Combine(Directory.CreateDirectory(Path.Combine(this._d, ".claude")).FullName, "settings.json");
+        const String Contenu = """{"enabledPlugins":{"nexus-keypad@nexus-plugins":true}}""";
+        await File.WriteAllTextAsync(reglages, cas == "ouvert" ? Contenu : "", TestContext.Current.CancellationToken);
+        await using (var ecriture = new FileStream(reglages, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        {
+            var fin = cas == "ouvert" ? Task.CompletedTask : Task.Run(async () =>
+            {
+                await Task.Delay(150);
+                ecriture.Write(Encoding.UTF8.GetBytes(Contenu));
+                ecriture.Flush();
+            }, TestContext.Current.CancellationToken);
+            this.Etat("claude", "PermissionRequest", """{"session_id":"s1","tool_name":"Bash"}""");
+            await fin;
+        }
+
+        var etat = Path.Combine(this.Trinite("claude"), "s1.json");
+        Assert.True(File.Exists(etat), "The permission request was lost.");
+        Assert.Equal("perm", (String)Json(await File.ReadAllTextAsync(etat, TestContext.Current.CancellationToken))["state"]);
+    }
+
     // (agent, event, payload, state before, last message of the turn, expected state).
     public static TheoryData<String, String, String, String?, String?, String> Cas => new()
     {

@@ -319,7 +319,7 @@ public static class Program
                 string texte;
                 try
                 {
-                    texte = File.ReadAllText(fiche.FullName, Encoding.UTF8);
+                    texte = Loupedeck.TrinitePlugin.Connecteurs.LireTexte(fiche.FullName);
                 }
                 catch (Exception)
                 {
