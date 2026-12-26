@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.12.6] - 2026-12-26
+
 ### Fixed
 - A permission or a question that comes while Claude, Codex or Antigravity saves its settings is no longer dropped at the first failed read: the hook took its connector for switched off. It now reads settings that are locked, or were just emptied, cut or removed, again for up to 300 ms. If they stay unreadable, the event is still dropped, but the hook's log now says so.
 - The keypad and its hooks read Claude's, Codex's and Antigravity's files while the app has them open, and no longer refuse the app a write in place during that read.
@@ -1302,7 +1304,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.5...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.6...HEAD
+[1.12.6]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.5...v1.12.6
 [1.12.5]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.4...v1.12.5
 [1.12.4]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.3...v1.12.4
 [1.12.3]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.2...v1.12.3
