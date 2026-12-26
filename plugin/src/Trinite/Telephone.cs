@@ -594,7 +594,7 @@ namespace Loupedeck.TrinitePlugin
                 : null);
         }
 
-        private static (Int32 Code, String Sortie) Executer(String exe, String arguments, Int32 delai)
+        internal static (Int32 Code, String Sortie) Executer(String exe, String arguments, Int32 delai)
         {
             try
             {
@@ -602,6 +602,9 @@ namespace Loupedeck.TrinitePlugin
                 {
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
+                    // adb écrit en UTF-8, quelle que soit la langue de Windows : sans console (service Logi), .NET lisait
+                    // en ANSI et une capture nommée d'après une appli accentuée ne pouvait jamais être rapatriée.
+                    StandardOutputEncoding = System.Text.Encoding.UTF8,
                     UseShellExecute = false,
                     CreateNoWindow = true,
                 }) ?? throw new IOException("Le programme ne démarre pas.");

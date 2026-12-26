@@ -63,6 +63,36 @@ public sealed class TelephoneTests
         Assert.True(Telephone.Perdu(DateTime.UtcNow - DateTime.MinValue), "Never seen: the clock at once.");
     }
 
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern UInt32 GetConsoleOutputCP();
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern Boolean SetConsoleOutputCP(UInt32 page);
+
+    [Fact]
+    public void Un_nom_accentue_du_telephone_est_lu_tel_quel()
+    {
+        // adb writes UTF-8, whatever the Windows language; without a console (the Logi service), .NET read it with the ANSI
+        // code page. A screenshot named after an app with an accent became "TÃ©lÃ©phone": its pull failed at every round and
+        // the key kept the photo before it.
+        var fichier = Path.Combine(Path.GetTempPath(), $"nexuskeypad-adb-{Guid.NewGuid():N}.txt");
+        const String Chemin = "/sdcard/DCIM/Screenshots/Screenshot_20261221_105129_Téléphone_設定.jpg";
+        File.WriteAllText(fichier, Chemin + "\n");
+        var page = GetConsoleOutputCP(); // 0 without a console, as in the Logi service
+        SetConsoleOutputCP(1252);
+        try
+        {
+            var (code, sortie) = Telephone.Executer(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /c type \"{fichier}\"", 10000);
+            Assert.Equal(0, code);
+            Assert.Equal(Chemin, sortie.Trim());
+        }
+        finally
+        {
+            SetConsoleOutputCP(page);
+            File.Delete(fichier);
+        }
+    }
+
     [Fact]
     public void Les_etats_des_hooks_de_plus_de_7_jours_sont_retires()
     {
