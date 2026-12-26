@@ -87,8 +87,13 @@ public static class Program
             // Antigravity : son PreToolUse exige une décision (sans « allow », l'outil est REFUSÉ). Ailleurs, « {} ».
             Console.Out.Write(agent == "antigravity" && evenement == "PreToolUse" ? "{\"decision\": \"allow\"}\n" : "{}\n");
             Console.Out.Flush();
-            if (!Loupedeck.TrinitePlugin.Connecteurs.EvenementsActifs(agent))
+            if (!Loupedeck.TrinitePlugin.Connecteurs.EvenementsActifs(agent, out var echec))
             {
+                if (echec is not null)
+                {
+                    Loupedeck.TrinitePlugin.JournalHook.Ecrire("WARN", "réglages de l'IA illisibles, événement perdu : " + Loupedeck.TrinitePlugin.JournalHook.Cause(echec));
+                }
+
                 return 0;
             }
 

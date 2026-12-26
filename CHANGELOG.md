@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
-- A permission or a question of an AI is no longer lost when it comes at the very moment the app saves its settings: the hook then took its connector for switched off and dropped the event without a trace. It now reads the settings again for up to 300 ms.
+- A permission or a question that comes while Claude, Codex or Antigravity saves its settings is no longer dropped at the first failed read: the hook took its connector for switched off. It now reads settings that are locked, or were just emptied, cut or removed, again for up to 300 ms. If they stay unreadable, the event is still dropped, but the hook's log now says so.
 - The keypad and its hooks read Claude's, Codex's and Antigravity's files while the app has them open, and no longer refuse the app a write in place during that read.
 - A phone screenshot whose name holds an accent or a non-Latin letter (*Téléphone*, *Paramètres*…) reaches the photo key: its name was read in the wrong encoding, so its copy failed at every try and the key kept the previous photo.
 - When Logi's plugin service does not stop, the installer's refusal now names each process still running (name, PID, Windows session, start time, already there or not at the first stop) and the session the installer runs in.

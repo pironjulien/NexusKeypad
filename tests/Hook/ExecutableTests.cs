@@ -100,34 +100,129 @@ public sealed class ExecutableTests : IDisposable
         }
     }
 
+    // Active connector of an AI in the test profile; returns the app's own settings file and the content that keeps it on.
+    private (String Fichier, String Contenu) Reglages(String agent)
+    {
+        var recus = Directory.CreateDirectory(Path.Combine(this._d, "local", "NexusKeypad", "connecteurs", "etats")).FullName;
+        File.WriteAllText(Path.Combine(recus, agent + ".json"), """{"active":true,"identity":"nexus-keypad@nexus-plugins"}""");
+        var (dossier, nom, contenu) = agent switch
+        {
+            "claude" => (".claude", "settings.json", """{"enabledPlugins":{"nexus-keypad@nexus-plugins":true}}"""),
+            "codex" => (".codex", "config.toml", "model = \"m\"\n[plugins.\"nexus-keypad@nexus-plugins\"]\nenabled = true\n"),
+            _ => (Path.Combine(".gemini", "config"), "config.json", """{"plugins":{"nexus-keypad":{"enabled":true}}}"""),
+        };
+        return (Path.Combine(Directory.CreateDirectory(Path.Combine(this._d, dossier)).FullName, nom), contenu);
+    }
+
+    // An event that must reach the pad: a permission request (Antigravity has none: its question).
+    private void Demande(String agent)
+    {
+        if (agent == "codex")
+        {
+            this.Codex("PermissionRequest", JsonSerializer.Serialize(new { session_id = "s1", turn_id = "t1", transcript_path = this.TranscriptCodex(), tool_name = "Bash" }));
+        }
+        else if (agent == "claude")
+        {
+            this.Etat(agent, "PermissionRequest", """{"session_id":"s1","tool_name":"Bash"}""");
+        }
+        else
+        {
+            this.Etat(agent, "PreToolUse", """{"conversationId":"s1","toolCall":{"name":"ask_question"}}""");
+        }
+    }
+
     // The hook reads the AI app's own settings before each event (is the connector still on?). While the app was saving
     // them, that read failed or met half a file, "off" was the answer, and a permission or a question was lost in silence.
+    // Codex: a config.toml cut before the plugin's entry is still valid TOML, so it reads as "off", not as an error.
     [Theory]
-    [InlineData("ouvert")]
-    [InlineData("incomplet")]
-    public async Task Reglages_en_cours_d_ecriture_ne_perdent_pas_l_evenement(String cas)
+    [InlineData("claude", "ouvert")]
+    [InlineData("claude", "verrouille")]
+    [InlineData("claude", "vide")]
+    [InlineData("claude", "absent")]
+    [InlineData("codex", "ouvert")]
+    [InlineData("codex", "verrouille")]
+    [InlineData("codex", "vide")]
+    [InlineData("codex", "coupe")]
+    [InlineData("codex", "absent")]
+    [InlineData("antigravity", "verrouille")]
+    [InlineData("antigravity", "vide")]
+    [InlineData("antigravity", "absent")]
+    public async Task Reglages_en_cours_d_ecriture_ne_perdent_pas_l_evenement(String agent, String cas)
     {
-        var recus = Path.Combine(this._d, "local", "NexusKeypad", "connecteurs", "etats");
-        Directory.CreateDirectory(recus);
-        File.WriteAllText(Path.Combine(recus, "claude.json"), """{"active":true,"identity":"nexus-keypad@nexus-plugins"}""");
-        var reglages = Path.Combine(Directory.CreateDirectory(Path.Combine(this._d, ".claude")).FullName, "settings.json");
-        const String Contenu = """{"enabledPlugins":{"nexus-keypad@nexus-plugins":true}}""";
-        await File.WriteAllTextAsync(reglages, cas == "ouvert" ? Contenu : "", TestContext.Current.CancellationToken);
-        await using (var ecriture = new FileStream(reglages, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        var (reglages, contenu) = this.Reglages(agent);
+        await File.WriteAllTextAsync(reglages, contenu, TestContext.Current.CancellationToken);
+        if (cas == "absent")
         {
-            var fin = cas == "ouvert" ? Task.CompletedTask : Task.Run(async () =>
+            File.Delete(reglages);
+            var retour = Task.Run(async () =>
             {
                 await Task.Delay(150);
-                ecriture.Write(Encoding.UTF8.GetBytes(Contenu));
-                ecriture.Flush();
+                await File.WriteAllTextAsync(reglages, contenu);
             }, TestContext.Current.CancellationToken);
-            this.Etat("claude", "PermissionRequest", """{"session_id":"s1","tool_name":"Bash"}""");
+            this.Demande(agent);
+            await retour;
+        }
+        else
+        {
+            var ecriture = new FileStream(reglages, FileMode.Open, FileAccess.Write, cas == "verrouille" ? FileShare.None : FileShare.ReadWrite | FileShare.Delete);
+            var octets = Encoding.UTF8.GetBytes(contenu);
+            var ecrits = cas switch { "vide" => 0, "coupe" => contenu.IndexOf('['), _ => octets.Length };
+            ecriture.SetLength(ecrits);
+            ecriture.Position = ecrits;
+            var fin = Task.Run(async () =>
+            {
+                await using (ecriture)
+                {
+                    await Task.Delay(cas == "ouvert" ? 1000 : 150); // left open: read at once, never waited for
+                    ecriture.Write(octets.AsSpan(ecrits));
+                }
+            }, TestContext.Current.CancellationToken);
+            this.Demande(agent);
             await fin;
         }
 
-        var etat = Path.Combine(this.Trinite("claude"), "s1.json");
-        Assert.True(File.Exists(etat), "The permission request was lost.");
-        Assert.Equal("perm", (String)Json(await File.ReadAllTextAsync(etat, TestContext.Current.CancellationToken))["state"]);
+        var etat = Path.Combine(this.Trinite(agent), "s1.json");
+        Assert.True(File.Exists(etat), "The event was lost.");
+        Assert.Equal(agent == "antigravity" ? "wait" : "perm", (String)Json(await File.ReadAllTextAsync(etat, TestContext.Current.CancellationToken))["state"]!);
+    }
+
+    // Settings that stay unreadable still count as "off" (the off switch stays strong), but the loss is written to the
+    // hook's log; a connector really switched off drops its events without a line.
+    [Theory]
+    [InlineData("claude")]
+    [InlineData("codex")]
+    [InlineData("antigravity")]
+    public void Reglages_illisibles_se_notent_au_journal_pas_un_connecteur_coupe(String agent)
+    {
+        var (reglages, contenu) = this.Reglages(agent);
+        File.WriteAllText(reglages, contenu.Replace("true", "false", StringComparison.Ordinal));
+        this.Demande(agent);
+        Assert.False(File.Exists(this.JournalHook), "Switched off: nothing to report.");
+
+        File.WriteAllText(reglages, contenu);
+        using (new FileStream(reglages, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            this.Demande(agent);
+        }
+
+        File.Delete(reglages);
+        this.Demande(agent);
+        Assert.False(File.Exists(Path.Combine(this.Trinite(agent), "s1.json")));
+        var journal = File.ReadAllLines(this.JournalHook);
+        Assert.Equal(2, journal.Length);
+        Assert.Matches($@"\| WARN  \| {agent} \w+ \| réglages de l'IA illisibles, événement perdu : IOException 0x80070020", journal[0]);
+        Assert.Matches($@"\| WARN  \| {agent} \w+ \| réglages de l'IA illisibles, événement perdu : FileNotFoundException 0x80070002", journal[1]);
+        Assert.DoesNotContain(this._d, String.Join('\n', journal), StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Windows PowerShell 5.1 (Out-File, ">") saves UTF-16 with its byte order mark: such settings stay readable.
+    [Fact]
+    public void Reglages_en_UTF16_restent_lus()
+    {
+        var (reglages, contenu) = this.Reglages("claude");
+        File.WriteAllText(reglages, contenu, Encoding.Unicode);
+        this.Demande("claude");
+        Assert.True(File.Exists(Path.Combine(this.Trinite("claude"), "s1.json")), "The event was lost.");
     }
 
     // (agent, event, payload, state before, last message of the turn, expected state).

@@ -275,6 +275,25 @@ public sealed class ConnecteursTests
         }
     }
 
+    // Codex holding its keybindings.json open for writing made the dictation key unknown to the pad.
+    [Fact]
+    public void Touche_de_dictee_lue_pendant_que_Codex_a_son_fichier_ouvert()
+    {
+        var maison = Directory.CreateTempSubdirectory("nexuskeypad-dictee-").FullName;
+        try
+        {
+            Connecteurs.DossiersEssai(maison, Path.Combine(maison, "local"), Path.Combine(maison, "hook.exe"));
+            var raccourcis = Path.Combine(Directory.CreateDirectory(Path.Combine(maison, ".codex")).FullName, "keybindings.json");
+            File.WriteAllText(raccourcis, """[{"command":"globalDictationSingleTap","key":"F14"}]""");
+            using var ouvert = new FileStream(raccourcis, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            Assert.Equal("F14", Connecteurs.CleDicteeCodex());
+        }
+        finally
+        {
+            Directory.Delete(maison, true);
+        }
+    }
+
     [Fact]
     public void Plugin_Codex_des_catalogues_Nexus_jamais_en_double()
     {
@@ -464,6 +483,12 @@ public sealed class ConnecteursTests
             var resultat = Connecteurs.Activer(agent);
             Vrai(resultat.Etat == EtatConnexion.Pret, "install verified " + agent + ": " + resultat.Detail);
             Vrai(Connecteurs.EvenementsActifs(Agents[agent]), "events enabled " + agent);
+            if (agent == 0)
+            {
+                using var ouvert = new FileStream(Path.Combine(maison, ".claude", "plugins", "cache", "nexuskeypad", "nexus-keypad", Connecteurs.Version, "hooks", "hooks.json"),
+                    FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                Vrai(Connecteurs.LireConfiguration(0).Etat == EtatConnexion.Pret, "Claude holding a file of its plugin cache open is not a broken install");
+            }
             Vrai(Connecteurs.Lire(agent, true, false).Etat == (agent == 0 ? EtatConnexion.Pret : EtatConnexion.Relancer), "port absent prevents ready " + agent);
             var anciennePreparation = VieillirPreparation(agent);
             var recuAvant = File.ReadAllBytes(Recu(agent));

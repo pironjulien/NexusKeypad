@@ -100,10 +100,11 @@ namespace Loupedeck.TrinitePlugin
 
         private static String RaccourcisCodex => Path.Combine(Codex, "keybindings.json");
 
-        private static JsonArray LireRaccourcisCodex()
+        // « lire » : File.ReadAllText (défaut) quand la liste est récrite ensuite, LireTexte quand elle est seulement lue.
+        private static JsonArray LireRaccourcisCodex(Func<String, String>? lire = null)
         {
             if (!File.Exists(RaccourcisCodex)) { return []; }
-            var texte = File.ReadAllText(RaccourcisCodex, Encoding.UTF8).TrimStart('﻿');
+            var texte = (lire ?? File.ReadAllText)(RaccourcisCodex).TrimStart('\uFEFF');
             return String.IsNullOrWhiteSpace(texte) ? [] : JsonNode.Parse(texte) as JsonArray
                 ?? throw new InvalidDataException("keybindings.json de Codex doit contenir une liste.");
         }
@@ -113,7 +114,7 @@ namespace Loupedeck.TrinitePlugin
         {
             try
             {
-                return LireRaccourcisCodex().OfType<JsonObject>()
+                return LireRaccourcisCodex(LireTexte).OfType<JsonObject>()
                     .Where(o => o["command"]?.GetValue<String>() == CommandeDicteeCodex)
                     .Select(o => o["key"]?.GetValue<String>()).FirstOrDefault(k => !String.IsNullOrWhiteSpace(k));
             }
@@ -146,7 +147,12 @@ namespace Loupedeck.TrinitePlugin
         // la lecture échouait pendant que l'appli enregistrait, et son écriture sur place était refusée pendant la lecture.
         // Seulement pour lire : un texte que le connecteur récrit ensuite et qui, coupé, resterait valable (config.toml,
         // keybindings.json) se lit par File.ReadAllText, qui refuse un fichier en cours d'écriture.
-        internal static String LireTexte(String chemin) => Encoding.UTF8.GetString(LireOctets(chemin)).TrimStart('\uFEFF');
+        // Marque d'ordre UTF-16 reconnue (réglages enregistrés par Windows PowerShell 5.1), comme par File.ReadAllText.
+        internal static String LireTexte(String chemin)
+        {
+            using var lecteur = new StreamReader(new MemoryStream(LireOctets(chemin)), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            return lecteur.ReadToEnd().TrimStart('\uFEFF');
+        }
 
         private static Byte[] LireOctets(String chemin)
         {
@@ -156,28 +162,39 @@ namespace Loupedeck.TrinitePlugin
             return octets.ToArray();
         }
 
-        // Réglages que leur appli est en train d'enregistrer (fichier pris, ou vide ou coupé et écrit à l'instant) : relus
+        // Réglages que leur appli est en train d'enregistrer (fichier pris, ou absent, vide ou coupé depuis un instant) : relus
         // pendant 300 ms au plus. Un seul essai faisait croire le connecteur coupé : l'événement du hook (une autorisation,
-        // une question) était perdu sans trace. Un fichier abîmé pour de bon échoue tout de suite, comme avant.
+        // une question) était perdu sans trace. Un fichier abîmé pour de bon échoue tout de suite, comme avant. « incomplet » :
+        // lecture réussie à laquelle il manque ce qu'on y cherche (un config.toml coupé reste un TOML valable).
         private const Int32 EssaisReglages = 10;
 
-        private static JsonObject LireJson(String chemin)
+        private static T Relire<T>(String chemin, Func<T> lire, Func<T, Boolean>? incomplet = null)
         {
             for (var essai = 1; ; essai++)
             {
-                if (!File.Exists(chemin)) { return new JsonObject(); }
                 try
                 {
-                    return JsonNode.Parse(LireTexte(chemin)) as JsonObject
-                        ?? throw new InvalidDataException("Le fichier de réglages doit contenir un objet JSON.");
+                    var lu = lire();
+                    if (essai >= EssaisReglages || incomplet?.Invoke(lu) != true || !ChangeALInstant(chemin)) { return lu; }
                 }
                 catch (Exception ex) when (essai < EssaisReglages && (ex is IOException or UnauthorizedAccessException
-                    || (ex is System.Text.Json.JsonException && (DateTime.UtcNow - File.GetLastWriteTimeUtc(chemin)).Duration() < TimeSpan.FromSeconds(2))))
+                    || (ex is System.Text.Json.JsonException or TomlException && ChangeALInstant(chemin))))
                 {
-                    System.Threading.Thread.Sleep(30);
                 }
+
+                System.Threading.Thread.Sleep(30);
             }
         }
+
+        // Écrit il y a moins de 2 s ; absent, son dossier a changé depuis moins de 2 s (supprimé puis recréé).
+        private static Boolean ChangeALInstant(String chemin) =>
+            (DateTime.UtcNow - File.GetLastWriteTimeUtc(File.Exists(chemin) ? chemin : Path.GetDirectoryName(chemin)!)).Duration() < TimeSpan.FromSeconds(2);
+
+        private static JsonObject LireJson(String chemin) => Relire(chemin, () => LireJsonUneFois(chemin));
+
+        private static JsonObject LireJsonUneFois(String chemin) => File.Exists(chemin)
+            ? JsonNode.Parse(LireTexte(chemin)) as JsonObject ?? throw new InvalidDataException("Le fichier de réglages doit contenir un objet JSON.")
+            : new JsonObject();
 
         private static JsonObject Objet(JsonObject parent, String cle)
         {
@@ -268,13 +285,30 @@ namespace Loupedeck.TrinitePlugin
             return (EtatsEnDirect.PluginClaudePublic, dossier);
         }
 
-        private static Boolean CodexActif(String identite)
+        private static Boolean CodexActif(String identite) => Relire(Reglages(1), () => Choix(1, identite), choix => choix is null) == true;
+
+        // Fichier où chaque IA garde l'interrupteur de ses plugins.
+        private static String Reglages(Int32 agent) => agent switch
         {
-            var chemin = Path.Combine(Codex, "config.toml");
-            if (!File.Exists(chemin)) { return false; }
+            0 => Path.Combine(Claude, "settings.json"),
+            1 => Path.Combine(Codex, "config.toml"),
+            _ => Path.Combine(Gemini, "config.json"),
+        };
+
+        // Interrupteur du connecteur dans les réglages de l'IA, lu une fois ; null : aucun choix écrit, ou fichier absent.
+        private static Boolean? Choix(Int32 agent, String identite)
+        {
+            var chemin = Reglages(agent);
+            if (agent != 1)
+            {
+                var reglages = LireJsonUneFois(chemin);
+                return (agent == 0 ? (reglages["enabledPlugins"] as JsonObject)?[identite] : (reglages["plugins"] as JsonObject)?[Nom]?["enabled"])?.GetValue<Boolean>();
+            }
+
+            if (!File.Exists(chemin)) { return null; }
             var plugins = Table(LireToml(LireTexte(chemin)), "plugins");
             var plugin = plugins is null ? null : Table(plugins, identite);
-            return plugin is not null && plugin.TryGetValue("enabled", out var valeur) && valeur is true;
+            return plugin is not null && plugin.TryGetValue("enabled", out var valeur) ? valeur is true : null;
         }
 
         private static String[] Cle(KeySyntax? cle) => cle is null ? throw new InvalidDataException("Clé TOML absente.")
@@ -619,7 +653,7 @@ namespace Loupedeck.TrinitePlugin
                 foreach (var fichier in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
                 {
                     var copie = Path.Combine(cache, Path.GetRelativePath(source, fichier));
-                    if (!File.Exists(copie) || Empreinte(File.ReadAllBytes(copie)) != Empreinte(File.ReadAllBytes(fichier))) { return false; }
+                    if (!File.Exists(copie) || Empreinte(LireOctets(copie)) != Empreinte(File.ReadAllBytes(fichier))) { return false; }
                 }
                 return true;
             }
@@ -722,8 +756,13 @@ namespace Loupedeck.TrinitePlugin
 
         // Old installations keep reporting until migrated explicitly. After migration, an off switch in either host
         // or connector also stops callbacks already loaded by a running process.
-        public static Boolean EvenementsActifs(String agent)
+        public static Boolean EvenementsActifs(String agent) => EvenementsActifs(agent, out _);
+
+        // « echec » : réglages illisibles, absents ou coupés malgré les relectures. Ils comptent comme un connecteur coupé, mais
+        // le hook le note : l'événement perdu a une trace. Null pour un connecteur vraiment coupé.
+        public static Boolean EvenementsActifs(String agent, out Exception? echec)
         {
+            echec = null;
             var numero = Array.IndexOf(Agents, agent);
             if (numero < 0) { return false; }
             try
@@ -731,14 +770,18 @@ namespace Loupedeck.TrinitePlugin
                 if (!File.Exists(Recu(numero))) { return true; }
                 var recu = LireJson(Recu(numero));
                 if (recu["active"]?.GetValue<Boolean>() != true) { return false; }
-                return numero switch
-                {
-                    0 => (LireJson(Path.Combine(Claude, "settings.json"))["enabledPlugins"] as JsonObject)?[recu["identity"]!.GetValue<String>()]?.GetValue<Boolean>() == true,
-                    1 => CodexActif(recu["identity"]!.GetValue<String>()),
-                    _ => (LireJson(Path.Combine(Gemini, "config.json"))["plugins"] as JsonObject)?[Nom]?["enabled"]?.GetValue<Boolean>() == true,
-                };
+                var identite = numero == 2 ? Nom : recu["identity"]!.GetValue<String>();
+                var chemin = Reglages(numero);
+                var choix = Relire(chemin, () => Choix(numero, identite), c => c is null);
+                if (choix is null && !File.Exists(chemin)) { echec = new FileNotFoundException("réglages absents"); }
+                else if (choix is null && ChangeALInstant(chemin)) { echec = new InvalidDataException("réglages récents sans le connecteur"); }
+                return choix == true;
             }
-            catch (Exception) { return false; }
+            catch (Exception ex)
+            {
+                echec = ex;
+                return false;
+            }
         }
 
         private static Boolean HooksAgyConformes()
