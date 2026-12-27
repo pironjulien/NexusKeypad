@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**AI Coding Agents** (plugin `TrinitePad`, project "NexusKeypad") and its AI connectors · Updated December 22, 2026
+**AI Coding Agents** (plugin `TrinitePad`, project "NexusKeypad") and its AI connectors · Updated December 27, 2026
 
 **The Plugin processes data locally and sends none of its session files, images or diagnostics to the Developer.**
 It has no account, analytics, telemetry, advertising or Developer-operated server. Actions that paste data or start
@@ -25,8 +25,8 @@ The Plugin reads data only to draw the keypad keys and to perform the action of 
   that wait for you or that just ended, never their content, and the name of an MCP server whose form is open; the ended
   ones leave with the next activity after ten seconds.
 - **Usage quotas**: the percentages and reset times shown by each app (Claude's usage module, local desktop usage
-  history or "Usage" button; Codex session logs; Antigravity's visible *View Usage*
-  panel or *Settings › Models* page). Claude's displayed session identifies the account/organization so that quotas
+  history or "Usage" button; Codex session logs; Antigravity's usage summary, published by
+  its plugin's sidecar through Antigravity's own API). Claude's displayed session identifies the account/organization so that quotas
   from different accounts are not mixed.
 - **Windows**: window titles and buttons of these apps, through Windows UI Automation, to find the app in front and
   the buttons a key press uses.

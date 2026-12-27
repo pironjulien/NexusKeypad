@@ -19,8 +19,8 @@
 4. Tests never touch the installed plugin: no link set, no reload. Checks on the real PC (clipboard, live apps) are
    explicit tests, run only on request (`dotnet test --project tests/Logique -- --explicit only`).
 5. Never commit a secret, a token, a log or a build output: builds go to `~\.nexus\build\nexuskeypad`, outside the
-   repository. Comments, commit messages and `CHANGELOG.md` entries (Keep a Changelog, under `[Unreleased]`) are
-   written in English.
+   repository. Commit messages, documentation and `CHANGELOG.md` entries (Keep a Changelog, under `[Unreleased]`)
+   are written in English; C# comments and identifiers stay in French, like the existing code.
 
 ## Checks
 

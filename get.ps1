@@ -1,4 +1,4 @@
-# NexusKeypad complete edition, outside the Logi Marketplace, for Windows 10/11 (Windows PowerShell 5.1 or PowerShell 7),
+# NexusKeypad complete edition, outside the Logi Marketplace, for Windows 11 (Windows PowerShell 5.1 or PowerShell 7),
 # no administrator rights. Everything the author runs on his own keypad. This file is attached to every release, listed in
 # its SHA256SUMS.txt and attested: download it, check it, then run it as a file (never piped into iex):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\get.ps1            (-Remove removes the plugin, live states and
