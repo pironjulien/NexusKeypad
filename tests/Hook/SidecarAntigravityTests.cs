@@ -104,6 +104,32 @@ public sealed class SidecarAntigravityTests : IDisposable
         Assert.False(File.Exists(Path.Combine(SidecarAntigravity.Dossier(this._racine), "antigravity-conversations.json")));
     }
 
+    // 22/12 : le serveur d'Antigravity disparu sans l'arrêter, le sidecar rappelait toutes les 3 s une adresse morte.
+    [Theory]
+    [InlineData(System.Net.Sockets.SocketError.ConnectionRefused, 21)] // 1 min de refus, un tour toutes les 3 s
+    [InlineData(System.Net.Sockets.SocketError.TimedOut, 100)]
+    public void Sidecar_arrete_quand_son_serveur_a_disparu(System.Net.Sockets.SocketError erreur, Int32 tours)
+    {
+        var (t, appels) = (Maintenant, 0);
+        SidecarAntigravity.Boucle(this._racine, (_, methode, _) =>
+            {
+                appels += methode == "ListConversations" ? 1 : 0;
+                throw new HttpRequestException("échec", new System.Net.Sockets.SocketException((Int32)erreur));
+            },
+            _ => t = t.AddSeconds(3), () => t, CancellationToken.None, tours: 100);
+        Assert.Equal(tours, appels);
+    }
+
+    [Fact]
+    public void Un_refus_passager_n_arrete_pas_le_sidecar()
+    {
+        var (t, appels) = (Maintenant, 0);
+        SidecarAntigravity.Boucle(this._racine, (_, _, _) => ++appels % 10 == 0 ? [] : throw new HttpRequestException("refus",
+                new System.Net.Sockets.SocketException((Int32)System.Net.Sockets.SocketError.ConnectionRefused)),
+            _ => t = t.AddSeconds(3), () => t, CancellationToken.None, tours: 100);
+        Assert.True(appels >= 100);
+    }
+
     // 14/12 : le sidecar tenait le hook commun, toute mise à jour était remise et la connexion de Codex échouait. Le
     // programme en cours est mis de côté, le nouveau prend sa place et le sidecar s'arrête pour être relancé dessus.
     [Fact]

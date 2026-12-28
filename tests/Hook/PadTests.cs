@@ -40,7 +40,9 @@ public sealed class PadTests
 
     [Theory]
     [InlineData("appui", "1")]
+    [InlineData("appui 1")] // quoted as a single argument: the plugin splits it and presses
     [InlineData("releve")]
+    [InlineData(" releve")]
     public async Task Geste_reel_refuse_sans_reel(params String[] commande)
     {
         using var serveur = new NamedPipeServerStream(this._tube, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);

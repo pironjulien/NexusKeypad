@@ -55,6 +55,20 @@ public sealed class ConnecteursTests
         Assert.Contains($"## [{version}]", File.ReadAllText(Path.Combine(Depot, "CHANGELOG.md")), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("plugin", "src", "TrinitePadPlugin.csproj")]
+    [InlineData("tests", "Hook", "Hook.Tests.csproj")]
+    public void Le_hook_est_republie_quand_une_de_ses_sources_change(params String[] projet)
+    {
+        // Sources listed one by one: two were missing from the plugin's list, and a fix in them alone left the old
+        // executable in the package.
+        var csproj = System.Xml.Linq.XDocument.Load(Path.Combine([Depot, .. projet]));
+        Assert.Equal("@(HookSource)", csproj.Descendants().Single(e => (String)e.Attribute("Name") == "HookPublie").Attribute("Inputs")!.Value);
+        var sources = csproj.Descendants().Single(e => e.Name.LocalName == "HookSource").Attribute("Include")!.Value.Split(';');
+        Assert.Contains("$(HookProjet)*.cs", sources);
+        Assert.All(["EtatsEnDirect.cs", "Connecteurs.cs"], f => Assert.Contains(sources, s => s.EndsWith(f, StringComparison.Ordinal)));
+    }
+
     [Fact]
     public void Le_plugin_Logi_reste_en_net10()
     {

@@ -19,14 +19,27 @@ namespace Loupedeck.TrinitePlugin
         // Hors d'AppData : les applis du Store (Codex) ne voient pas AppData\Local d'un autre programme ; le fichier collé
         // leur arrivait vide (0 octet) et la photo n'était pas jointe. Le profil (~\.nexus) leur est lisible.
         private static readonly String Maison = Environment.GetEnvironmentVariable("USERPROFILE") ?? "";
-        private static readonly String Cache = Path.Combine(Maison, ".nexus", "trinite", "photos");
-
-        // Appareil photo et captures d'écran ; ls -t trie tous les fichiers ensemble, le plus récent d'abord.
-        private const String CommandeDerniere =
-            "ls -t /sdcard/DCIM/Camera/*.jpg /sdcard/DCIM/Camera/*.jpeg /sdcard/DCIM/Screenshots/*.png /sdcard/DCIM/Screenshots/*.jpg /sdcard/Pictures/Screenshots/*.png 2>/dev/null | head -1";
+        internal String Cache { private get; init; } = Path.Combine(Maison, ".nexus", "trinite", "photos");
 
         // Dossiers que le téléphone surveille pour prévenir d'une nouvelle image (inotifyd : écriture finie, renommage).
         private static readonly String[] DossiersTelephone = ["/sdcard/DCIM/Camera", "/sdcard/DCIM/Screenshots", "/sdcard/Pictures/Screenshots"];
+
+        // Formats que le presse-papiers sait décoder (System.Drawing : ni WebP ni HEIC).
+        private static readonly String[] Images = [".jpg", ".jpeg", ".png"];
+
+        // Vignette provisoire que le téléphone écrit juste avant la vraie capture (« thumbnail_Screenshot_… »).
+        private const String Vignette = "thumbnail_";
+
+        // Les images de ces dossiers, extension en majuscules ou non : ls -t les trie toutes ensemble, la plus récente
+        // d'abord ; stat donne la date et la taille de celle-là, puis son chemin.
+        internal static readonly String CommandeDerniere =
+            "ls -t " + String.Join(" ", DossiersTelephone.SelectMany(d => Images.Select(e =>
+                $"{d}/*.{String.Concat(e.Skip(1).Select(c => $"[{c}{Char.ToUpperInvariant(c)}]"))}")))
+            + $" 2>/dev/null | grep -v /{Vignette} | head -1 | while IFS= read -r f; do stat -c '%Y %s %n' \\\"$f\\\"; done";
+
+        // Fichier annoncé par la veille à prendre pour une photo : ni caché (écriture en cours), ni vignette.
+        internal static Boolean EstPhoto(String nom) =>
+            !nom.StartsWith('.') && !nom.StartsWith(Vignette, StringComparison.Ordinal) && Images.Contains(Path.GetExtension(nom).ToLowerInvariant());
 
         internal String WifiNote { private get; init; } = Path.Combine(Maison, ".nexus", "nexus-android", "wifi.json");
 
@@ -36,12 +49,9 @@ namespace Loupedeck.TrinitePlugin
         internal SuiviAdb Suivi { get; init; } = new(SuiviAdb.Port(Environment.GetEnvironmentVariable("ADB_SERVER_SOCKET"),
             Environment.GetEnvironmentVariable("ANDROID_ADB_SERVER_ADDRESS"), Environment.GetEnvironmentVariable("ANDROID_ADB_SERVER_PORT")));
 
-        // Formats que le presse-papiers sait décoder (System.Drawing : ni WebP ni HEIC).
-        private static readonly String[] Images = [".jpg", ".jpeg", ".png"];
-
         private readonly Object _copie = new();
         private readonly Object _connexion = new();
-        private String? _adb;
+        internal String? _adb;
         private DateTime _absentJusque = DateTime.MinValue;
         private Boolean _absent; // la dernière recherche n'a pas trouvé le téléphone
         private Boolean _muet; // adb n'a pas répondu à cette recherche : l'absence n'est pas sûre
@@ -125,17 +135,26 @@ namespace Loupedeck.TrinitePlugin
             this._vu = DateTime.UtcNow;
 
             var (code, sortie) = this.Lancer(adb, $"-s {serie} shell \"{CommandeDerniere}\"", 8000);
-            var chemin = sortie.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("/sdcard/", StringComparison.Ordinal));
-            if (chemin is null || chemin == this.Derniere?.SurTelephone)
+            var trouvee = System.Text.RegularExpressions.Regex.Match(sortie, @"^(\d+) (\d+) (/sdcard/.*\S)\s*$", System.Text.RegularExpressions.RegexOptions.Multiline);
+            if (!trouvee.Success)
             {
                 return;
             }
 
-            Directory.CreateDirectory(Cache);
+            // Date et taille dans le nom de la copie : une image recadrée ou masquée puis enregistrée sous le même nom est
+            // une autre photo, sans toucher à la copie d'avant, peut-être encore dans le presse-papiers.
+            // Dossier compris : Camera/x.jpg et Screenshots/x.jpg ne se confondent pas.
+            var chemin = trouvee.Groups[3].Value;
+            var nom = chemin["/sdcard/".Length..].Replace('/', '_');
+            var local = Path.Combine(this.Cache, $"{Path.GetFileNameWithoutExtension(nom)}-{trouvee.Groups[1].Value}-{trouvee.Groups[2].Value}{Path.GetExtension(nom)}");
+            if (local == this.Derniere?.Fichier)
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(this.Cache);
             // Rapatriée sous un nom provisoire puis renommée entière : un autre lecteur (le plugin pendant son
             // rechargement) ne lit jamais une photo à moitié écrite.
-            // Dossier compris : Camera/x.jpg et Screenshots/x.jpg ne se confondent pas.
-            var local = Path.Combine(Cache, chemin.TrimStart('/').Replace("sdcard/", "", StringComparison.Ordinal).Replace('/', '_'));
             if (!File.Exists(local))
             {
                 var partiel = $"{local}.{Guid.NewGuid():N}.part";
@@ -161,14 +180,14 @@ namespace Loupedeck.TrinitePlugin
 #else
             var garde = new[] { this.Derniere?.Fichier, this._copiee, local };
 #endif
-            Elaguer(Cache, garde, DateTime.UtcNow);
-            var photo = new Photo(chemin, local, Miniature(local));
+            Elaguer(this.Cache, garde, DateTime.UtcNow);
+            var photo = new Photo(local, Miniature(local));
             this.Derniere = photo;
             Mesurer(chemin);
 #if !POSTE
-            if (Preparee(local) is null)
+            if (this.Preparee(local) is null)
             {
-                Preparer(photo);
+                this.Preparer(photo);
             }
 #endif
         }
@@ -255,9 +274,9 @@ namespace Loupedeck.TrinitePlugin
                 String? ligne;
                 while (!this._fini && (ligne = p.StandardOutput.ReadLine()) is not null)
                 {
-                    // « w<TAB>/sdcard/DCIM/Camera<TAB>20261023_163347.jpg » ; un fichier caché est une écriture en cours.
+                    // « w<TAB>/sdcard/DCIM/Camera<TAB>20261023_163347.jpg »
                     var nom = ligne.Split('\t').LastOrDefault() ?? "";
-                    if (!nom.StartsWith('.') && Images.Contains(Path.GetExtension(nom).ToLowerInvariant()))
+                    if (EstPhoto(nom))
                     {
                         nouvelle();
                     }
@@ -290,18 +309,18 @@ namespace Loupedeck.TrinitePlugin
             }
 
             // Préparée dès l'arrivée sur la touche (Rafraichir) : l'appui ne fait plus que la poser dans le presse-papiers.
-            var reduite = Preparee(photo.Fichier) ?? Preparer(photo);
+            var reduite = this.Preparee(photo.Fichier) ?? this.Preparer(photo);
             return reduite is not null && this.Publier(reduite, "Photo");
         }
 
         // Copie réduite pour l'IA (ImageIa : WebP, ≤ 2000 px, ≤ 3 Mo), toujours dans le cache (lisible des applis du
         // Store), jamais à côté d'une image du PC de l'utilisateur. L'original reste sur le téléphone. Null : illisible.
-        private static String? Preparer(Photo photo)
+        private String? Preparer(Photo photo)
         {
             try
             {
-                Directory.CreateDirectory(Cache);
-                var reduite = ImageIa.Ecrire(photo.Fichier, BaseIa(photo.Fichier));
+                Directory.CreateDirectory(this.Cache);
+                var reduite = ImageIa.Ecrire(photo.Fichier, this.BaseIa(photo.Fichier));
                 if (reduite is null)
                 {
                     PluginLog.Warning("Photo : image illisible ou trop lourde même réduite");
@@ -316,12 +335,12 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        private static String BaseIa(String fichier) => Path.Combine(Cache, Path.GetFileNameWithoutExtension(fichier) + "-ia");
+        private String BaseIa(String fichier) => Path.Combine(this.Cache, Path.GetFileNameWithoutExtension(fichier) + "-ia");
 
         // WebP déjà préparé pour cette photo (écrit après elle), sinon null.
-        private static String? Preparee(String fichier)
+        private String? Preparee(String fichier)
         {
-            var webp = new FileInfo(BaseIa(fichier) + ".webp");
+            var webp = new FileInfo(this.BaseIa(fichier) + ".webp");
             return webp.Exists && webp.Length > 0 && webp.LastWriteTimeUtc >= File.GetLastWriteTimeUtc(fichier) ? webp.FullName : null;
         }
 
@@ -433,6 +452,11 @@ namespace Loupedeck.TrinitePlugin
             lock (this._connexion)
             {
                 var texte = this.LireNote();
+                if (texte != this._noteLue)
+                {
+                    this._reconnue = null; // peut-être un autre téléphone noté : numéro de série à revérifier
+                }
+
                 var (maintenant, change) = (this.Maintenant(), this.Suivi.Change() || texte != this._noteLue);
                 if (this._absent && !this._ecoute && !change && !AChercher(maintenant, this._absentJusque, this._cherche, this.Suivi.Actif && !this._muet))
                 {

@@ -63,6 +63,72 @@ public sealed class TelephoneTests
         Assert.True(Telephone.Perdu(DateTime.UtcNow - DateTime.MinValue), "Never seen: the clock at once.");
     }
 
+    [Fact]
+    public void Une_image_modifiee_sous_le_meme_nom_est_rapatriee_de_nouveau()
+    {
+        // A screenshot cropped or masked on the phone, then saved over the original: the key kept showing and pasting the
+        // version before the change, since only the path was compared.
+        const String Chemin = "/sdcard/DCIM/Screenshots/Capture d'essai.jpg";
+        var dossier = Dossier();
+        var note = Poser(dossier, "wifi.json", DateTime.UtcNow);
+        var (version, rapatriements) = ("1766000000 1000", 0);
+        try
+        {
+            using var telephone = new Telephone
+            {
+                WifiNote = note,
+                Cache = Path.Combine(dossier, "photos"),
+                _adb = "adb",
+                Suivi = new(null),
+                Lancer = (_, arguments, _) =>
+                {
+                    if (arguments.Contains(" pull ", StringComparison.Ordinal))
+                    {
+                        File.WriteAllText(arguments.Split('"')[3], $"image {++rapatriements}");
+                    }
+
+                    return (0, arguments == "devices" ? "List of devices attached\nUSB\tdevice\n"
+                        : arguments.Contains("ls -t", StringComparison.Ordinal) ? $"{version} {Chemin}\r\n" : "");
+                },
+            };
+            telephone.Rafraichir();
+            telephone.Rafraichir();
+            var avant = telephone.Derniere!.Fichier;
+            Assert.Equal(1, rapatriements);
+            version = "1766000060 900";
+            telephone.Rafraichir();
+            Assert.Equal("image 2", File.ReadAllText(telephone.Derniere!.Fichier));
+            Assert.Equal(".jpg", Path.GetExtension(telephone.Derniere.Fichier));
+            Assert.Equal("image 1", File.ReadAllText(avant)); // perhaps still in the clipboard
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("20261023_163347.jpg", true)]
+    [InlineData("DSC_0001.JPG", true)]
+    [InlineData("Screenshot_20261227_192223_App.png", true)]
+    [InlineData("thumbnail_Screenshot_20261227_192223_App.jpg", false)] // written just before the real screenshot
+    [InlineData(".pending-20261023_163347.jpg", false)]
+    [InlineData("20261023_163347.mp4", false)]
+    public void Seule_une_image_finie_est_une_photo(String nom, Boolean attendu) => Assert.Equal(attendu, Telephone.EstPhoto(nom));
+
+    [Fact]
+    public void La_derniere_photo_se_cherche_partout_ou_la_veille_ecoute()
+    {
+        // The watcher woke the key for .jpg files of Pictures/Screenshots that the search left out.
+        foreach (var dossier in new[] { "DCIM/Camera", "DCIM/Screenshots", "Pictures/Screenshots" })
+        {
+            Assert.All(["[jJ][pP][gG]", "[jJ][pP][eE][gG]", "[pP][nN][gG]"],
+                extension => Assert.Contains($" /sdcard/{dossier}/*.{extension} ", Telephone.CommandeDerniere, StringComparison.Ordinal));
+        }
+
+        Assert.Contains("| grep -v /thumbnail_ | head -1", Telephone.CommandeDerniere, StringComparison.Ordinal);
+    }
+
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
     private static extern UInt32 GetConsoleOutputCP();
 

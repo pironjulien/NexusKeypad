@@ -226,6 +226,17 @@ public sealed class TelephoneAbsentTests : IDisposable
         Assert.Equal("USB-OTHER", telephone.Connecter("adb"));
     }
 
+    [Fact]
+    public void Un_autre_telephone_note_n_est_pas_confondu_avec_l_ancien_encore_joignable()
+    {
+        // The link recognized for the phone noted before stayed accepted: the key showed the wrong phone's photos.
+        var telephone = this.Creer(port: null);
+        this._appareils = "10.0.0.42:45555\tdevice\n";
+        Assert.Equal("10.0.0.42:45555", telephone.Connecter("adb"));
+        File.WriteAllText(this._note, """{"serialno":"ZX1TEST0002"}""");
+        Assert.Null(telephone.Connecter("adb"));
+    }
+
     [Theory]
     [InlineData(null, null, null, 5037)]
     [InlineData(null, null, "5038", 5038)]

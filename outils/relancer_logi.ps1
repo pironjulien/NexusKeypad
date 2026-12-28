@@ -8,9 +8,13 @@
 param()
 $ErrorActionPreference = 'Stop'
 $installeur = Join-Path (Split-Path $PSScriptRoot) 'get.ps1'
+# Un refus de get.ps1 (déjà affiché) ne lève rien ici : seul son code de sortie le dit. Sans arrêt prouvé, l'ancien plugin,
+# toujours chargé, passait plus bas pour le nouveau.
 & $installeur -LogiService stop
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
 $debut = Get-Date
 & $installeur -LogiService start
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
 Write-Host 'Service de plugins Logi relancé par son outil officiel, détaché par WMI ; agent clavier/souris préservé.'
 
 $journal = Join-Path $env:LOCALAPPDATA 'Logi\LogiPluginService\Logs\plugin_logs\NexusKeypad.log'

@@ -1,4 +1,4 @@
-// Sidecar d'Antigravity (sidecars.md : lancé et relancé par Antigravity, arrêté avec lui) : ce qu'Antigravity donne
+// Sidecar d'Antigravity (sidecars.md : lancé et relancé par Antigravity, en principe arrêté avec lui) : ce qu'Antigravity donne
 // à ses sidecars, l'adresse de son serveur local et son jeton (ANTIGRAVITY_LS_ADDRESS, ANTIGRAVITY_CSRF_TOKEN), sert
 // à lire, par ses interfaces prévues, ce que le pad lisait avant sur son écran par le port de débogage 9227 :
 // - la liste des conversations par l'API officielle ConversationService (skill intégrée « conversations ») ;
@@ -13,6 +13,7 @@ namespace NexusKeypad.Hook;
 
 using System.Globalization;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -21,6 +22,9 @@ public static class SidecarAntigravity
     public static readonly TimeSpan Tour = TimeSpan.FromSeconds(3);
     public static readonly TimeSpan PeriodeQuota = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan QuotaMinimum = TimeSpan.FromMinutes(1);
+
+    // Refus de connexion sans interruption au-delà duquel le serveur local est tenu pour disparu.
+    public static readonly TimeSpan ServeurPerdu = TimeSpan.FromMinutes(1);
 
     public static string Dossier(string racine) => Path.Combine(racine, "api");
 
@@ -78,7 +82,9 @@ public static class SidecarAntigravity
     }
 
     // Boucle sans fin (Antigravity arrête son sidecar) ; injectable pour les tests. Chaque échec est noté une fois par
-    // cause, puis à son rétablissement. S'arrête si son programme a été remplacé.
+    // cause, puis à son rétablissement. S'arrête si son programme a été remplacé, ou si le serveur qui l'a lancé a disparu
+    // sans l'arrêter : son adresse est figée au lancement, il l'appelait sans fin (22/12, 34 min). Antigravity, s'il vit
+    // encore, en relance un avec la nouvelle adresse.
     public static void Boucle(string racine, Func<string, string, JsonObject, JsonObject?> appeler, Action<TimeSpan> pause,
         Func<DateTime> maintenant, CancellationToken arret, int? tours = null, Func<bool>? remplace = null)
     {
@@ -86,6 +92,23 @@ public static class SidecarAntigravity
         Directory.CreateDirectory(dossier);
         var dernierQuota = DateTime.MinValue;
         string? erreurConversations = null, erreurQuota = null;
+        DateTime? refusDepuis = null;
+        JsonObject? Joindre(string service, string methode, JsonObject corps)
+        {
+            try
+            {
+                var reponse = appeler(service, methode, corps);
+                refusDepuis = null;
+                return reponse;
+            }
+            catch (Exception ex)
+            {
+                // Un délai dépassé ou une erreur du serveur n'est pas un refus : il est toujours là.
+                refusDepuis = ex.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionRefused } ? refusDepuis ?? maintenant() : null;
+                throw;
+            }
+        }
+
         for (var n = 0; !arret.IsCancellationRequested && (tours is null || n < tours); n++)
         {
             if (remplace?.Invoke() == true)
@@ -96,7 +119,7 @@ public static class SidecarAntigravity
 
             erreurConversations = Essayer("conversations", erreurConversations, () =>
             {
-                var reponse = appeler("product.v1.ConversationService", "ListConversations", new JsonObject { ["pageSize"] = 50 });
+                var reponse = Joindre("product.v1.ConversationService", "ListConversations", new JsonObject { ["pageSize"] = 50 });
                 Ecrire(Path.Combine(dossier, "antigravity-conversations.json"), Conversations(reponse, maintenant()));
             });
 
@@ -108,7 +131,7 @@ public static class SidecarAntigravity
                 dernierQuota = t;
                 erreurQuota = Essayer("quota", erreurQuota, () =>
                 {
-                    var reponse = appeler("exa.language_server_pb.LanguageServerService", "RetrieveUserQuotaSummary", []);
+                    var reponse = Joindre("exa.language_server_pb.LanguageServerService", "RetrieveUserQuotaSummary", []);
                     if (Quota(reponse, maintenant()) is { } quota)
                     {
                         Ecrire(Path.Combine(dossier, "antigravity-quota.json"), quota);
@@ -118,6 +141,12 @@ public static class SidecarAntigravity
                         throw new InvalidDataException("résumé de quota sans groupe");
                     }
                 });
+            }
+
+            if (maintenant() - refusDepuis >= ServeurPerdu)
+            {
+                Loupedeck.TrinitePlugin.JournalHook.Ecrire("INFO", "sidecar : serveur d'Antigravity disparu, arrêt");
+                return;
             }
 
             pause(Tour);

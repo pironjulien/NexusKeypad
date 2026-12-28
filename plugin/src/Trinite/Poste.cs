@@ -34,22 +34,28 @@ namespace Loupedeck.TrinitePlugin
         {
             lock (Verrou)
             {
-                if (Environment.TickCount64 - _points > 2000)
-                {
-                    if (Points[0] is var (ancien, ancienneCrete))
-                    {
-                        Marshal.ReleaseComObject(ancien);
-                        Marshal.ReleaseComObject(ancienneCrete);
-                    }
-
-                    Points[0] = Ouvrir(0);
-
-                    _points = Environment.TickCount64;
-                }
-
+                Rouvrir();
                 var (volume, coupe, son) = Audio(0);
                 return new(volume, coupe, son, Processeur(), Memoire());
             }
+        }
+
+        // Points de plus de 2 s : libérés puis rouverts sur la sortie par défaut du moment. Appelé sous le verrou.
+        private static void Rouvrir()
+        {
+            if (Environment.TickCount64 - _points <= 2000)
+            {
+                return;
+            }
+
+            if (Points[0] is var (ancien, ancienneCrete))
+            {
+                Marshal.ReleaseComObject(ancien);
+                Marshal.ReleaseComObject(ancienneCrete);
+            }
+
+            Points[0] = Ouvrir(0);
+            _points = Environment.TickCount64;
         }
 
         // Coupe ou rétablit le son (flux 0, la sortie par défaut) ; vrai si c'est fait.
@@ -59,7 +65,9 @@ namespace Loupedeck.TrinitePlugin
             {
                 lock (Verrou)
                 {
-                    // Les points gardés, ouverts au besoin (page 2 jamais affichée) : rien de neuf à libérer.
+                    // Écran éteint, rien ne relit le poste : les points gardés peuvent être ceux d'une sortie disparue
+                    // (écran HDMI éteint avec son audio).
+                    Rouvrir();
                     Points[flux] ??= Ouvrir(flux);
                     if (Points[flux] is not { Volume: var volume })
                     {

@@ -26,6 +26,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - An update no longer turns NexusKeypad back on in an AI app where you had turned it off in that app's own settings.
 - Running the uninstaller again after an AI app could not be disconnected tries to disconnect it again, instead of deleting the program that app still calls and announcing a success.
 - While Antigravity is closed, the keypad no longer searches the Start menu for it every 5 seconds.
+- A screenshot or photo cropped or masked on the phone, then saved under the same name, replaces the earlier version on the photo key: the key kept showing and pasting the image from before the change.
+- The photo key ignores the small temporary thumbnail some phones write just before a screenshot, and finds every image of the folders it watches: JPEG screenshots in *Pictures/Screenshots*, PNG photos, extensions in capitals.
+- After another phone is chosen in NexusAndroid, the photo key no longer takes the photos of the previous one while it is still connected.
+- With the screen off, the mute key acts at the first press even when the sound output has changed since.
+- Antigravity's NexusKeypad helper stops within about a minute when the Antigravity server that started it is gone, instead of calling it every 3 seconds without end.
+- Developer tools: a press quoted as one argument (`pad.ps1 "appui 9"`) needs `--reel` too, a refused restart of Logi's plugin service is no longer announced as done, and a local build always carries the current hook.
 
 ### Removed
 - Unused code: closing and reopening an AI app from the keypad, and the former "Live states" question, both out of reach since 1.12.0.

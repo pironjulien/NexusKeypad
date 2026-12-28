@@ -35,7 +35,7 @@ public sealed class RenduTests
     {
         using var carre = new BitmapBuilder(Rendu.T, Rendu.T);
         carre.Clear(new BitmapColor(200, 120, 40));
-        var avecPhoto = EtatsTests.Instantane() with { Photo = new("/sdcard/DCIM/Camera/x.jpg", "x.jpg", BitmapImage.FromArray(carre.ToArray(BitmapImageFormat.Png))) };
+        var avecPhoto = EtatsTests.Instantane() with { Photo = new("x.jpg", BitmapImage.FromArray(carre.ToArray(BitmapImageFormat.Png))) };
         Vrai(Rendu.Image(Moteur.Photo, S(0.1, avecPhoto)).Pixels.AsSpan().SequenceEqual(Rendu.Image(Moteur.Photo, S(3.7, avecPhoto)).Pixels), "photo immobile");
     }
 

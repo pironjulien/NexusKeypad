@@ -97,6 +97,6 @@ namespace Loupedeck.TrinitePlugin
             !this.Ouverte[agent] ? Etat.Ferme : this.Premiere(agent)?.Etat ?? Etat.Repos;
     }
 
-    // Dernière photo du téléphone : chemin sur le téléphone, copie locale, miniature prête pour la touche.
-    public sealed record Photo(String SurTelephone, String Fichier, BitmapImage? Miniature);
+    // Dernière photo du téléphone : copie locale, miniature prête pour la touche.
+    public sealed record Photo(String Fichier, BitmapImage? Miniature);
 }

@@ -14,8 +14,10 @@
 # Exit code: 0 reply received, 1 plugin absent (no pipe for more than 1 s), 2 refused without --reel, 3 pipe busy for 10 s.
 # NEXUSKEYPAD_PAD_PIPE names another pipe (the tests' fake plugin); the real pad's pipe is nexus-trinite-pad.
 $ErrorActionPreference = 'Stop'
-$reel = $args -contains '--reel'
-$mots = @($args | Where-Object { $_ -ne '--reel' })
+# Words split as the plugin splits them: « "appui 9" », a single argument, is a press too.
+$tous = @(($args -join ' ') -split '\s+' | Where-Object { $_ })
+$reel = $tous -contains '--reel'
+$mots = @($tous | Where-Object { $_ -ne '--reel' })
 if ($mots.Count -gt 0 -and $mots[0] -in 'appui', 'releve' -and -not $reel) {
     [Console]::Error.WriteLine("« $($mots[0]) » acts on the real pad: add --reel, on the user's consent.")
     exit 2

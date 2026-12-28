@@ -151,7 +151,7 @@ if (args is ["planche-page2", var dossierSp])
 if (args is ["sprites", _] or ["sprites", _, "--photo", _])
 {
     var dossierSprites = args[1];
-    var photoSprites = args.Length > 3 ? new Photo("/sdcard/DCIM/Camera/x.jpg", args[3], Telephone.Miniature(args[3])) : null;
+    var photoSprites = args.Length > 3 ? new Photo(args[3], Telephone.Miniature(args[3])) : null;
     const Int32 Fps = 30, MaxImages = 12 * Fps;
     var d = DateTime.UtcNow;
     var fichierIndex = Path.Combine(dossierSprites, "index.json");
@@ -370,7 +370,7 @@ Photo? photo = null;
 if (args.Length > 1)
 {
     // La miniature du plugin lui-même (recadrage et orientation EXIF compris).
-    photo = new("/sdcard/DCIM/Camera/x.jpg", args[1], Telephone.Miniature(args[1]));
+    photo = new(args[1], Telephone.Miniature(args[1]));
 }
 
 Conversation C(Int32 a, String titre, Etat e, Double depuisS = 5, Boolean vu = false, Boolean relais = false) =>

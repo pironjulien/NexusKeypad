@@ -28,10 +28,11 @@
     <PluginTrinite>$(MSBuildThisFileDirectory)..\..\plugin\src\Trinite\</PluginTrinite>
   </PropertyGroup>
   <ItemGroup>
+    <HookSource Include="$(HookProjet)*.cs;$(HookProjet)hook.csproj;$(HookProjet)packages.lock.json;$(HookProjet)Directory.Build.props;$(HookProjet)assets\*.wav;$(PluginTrinite)EtatsEnDirect.cs;$(PluginTrinite)Connecteurs.cs" />
     <AssemblyMetadata Include="NexusKeypad.Hook" Value="$(HookSortie)nexuskeypad-hook.exe" />
   </ItemGroup>
   <Target Name="HookPublie" BeforeTargets="Build"
-          Inputs="$(HookProjet)Program.cs;$(HookProjet)Attentes.cs;$(HookProjet)SidecarAntigravity.cs;$(HookProjet)Codex.cs;$(HookProjet)Son.cs;$(HookProjet)assets\antigravity.wav;$(HookProjet)assets\claude.wav;$(HookProjet)PluginLog.cs;$(HookProjet)Touches.cs;$(HookProjet)GarderAllume.cs;$(HookProjet)hook.csproj;$(PluginTrinite)EtatsEnDirect.cs;$(PluginTrinite)Connecteurs.cs"
+          Inputs="@(HookSource)"
           Outputs="$(HookSortie)nexuskeypad-hook.exe">
     <Exec Command="set &quot;PATH=$(MSBuildProgramFiles32)\Microsoft Visual Studio\Installer;%PATH%&quot; &amp;&amp; dotnet publish &quot;$(HookProjet)hook.csproj&quot; -c Release -nologo -v q -o &quot;$(HookSortie.TrimEnd('\'))&quot;"
           EnvironmentVariables="DOTNET_CLI_TELEMETRY_OPTOUT=1" />

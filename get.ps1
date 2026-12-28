@@ -516,7 +516,7 @@ if ($LogiService) {
     # "-LogiService stop" said "Installation refused" when Logi Options+ restarted the service by itself).
     try { if ($LogiService -eq 'stop') { Stop-Logi } else { Start-Logi } }
     catch { Say ($_.Exception.Message -replace ' Installation refused\.$', '') Red; exit 1 }
-    return
+    exit 0
 }
 if ($KeysOnly) {
     if ((Get-KeysState (Get-KeypadProfiles)) -eq 'declared') { Say 'Keys: already placed.'; exit 0 }
