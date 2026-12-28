@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**AI Coding Agents** (plugin `TrinitePad`, project "NexusKeypad") and its AI connectors · Updated December 27, 2026
+**AI Coding Agents** (plugin `TrinitePad`, project "NexusKeypad") and its AI connectors · Updated December 29, 2026
 
 **The Plugin processes data locally and sends none of its session files, images or diagnostics to the Developer.**
 It has no account, analytics, telemetry, advertising or Developer-operated server. Actions that paste data or start
@@ -30,6 +30,11 @@ The Plugin reads data only to draw the keypad keys and to perform the action of 
   from different accounts are not mixed.
 - **Windows**: window titles and buttons of these apps, through Windows UI Automation, to find the app in front and
   the buttons a key press uses.
+- **Addresses of Chrome app windows** (the complete NexusKeypad edition only, when you press the website key without a
+  window title, or the Gmail, Calendar or Messages key when no window title is recognised): the address of the page shown
+  in each Google Chrome app window (Windows UI Automation), compared with the key's address to find the window that key
+  opened, so a second press brings it back or closes it, and never another one. Addresses are read at the press, neither
+  kept nor logged.
 - **Screen** (Screen capture key, only when you press it): one capture of your screen.
 - **Microphone**: the Plugin never records audio itself. The microphone key uses Claude dictation, Codex dictation
   (through its dictation shortcut), an Antigravity voice memo, or Windows voice typing. If Codex's dictation shortcut

@@ -32,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - With the screen off, the mute key acts at the first press even when the sound output has changed since.
 - Antigravity's NexusKeypad helper stops within about a minute when the Antigravity server that started it is gone, instead of calling it every 3 seconds without end.
 - Developer tools: a press quoted as one argument (`pad.ps1 "appui 9"`) needs `--reel` too, a refused restart of Logi's plugin service is no longer announced as done, and a local build always carries the current hook.
+- The privacy policy of the complete edition says, as the README and the two other policies did, that pressing the website, Gmail, Calendar or Messages key can read the page addresses of Chrome app windows to find the one it opened.
 
 ### Removed
 - Unused code: closing and reopening an AI app from the keypad, and the former "Live states" question, both out of reach since 1.12.0.

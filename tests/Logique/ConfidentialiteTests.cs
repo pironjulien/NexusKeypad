@@ -32,6 +32,20 @@ public sealed class ConfidentialiteTests
     }
 
     [Fact]
+    public void L_adresse_des_pages_de_Chrome_est_dans_chaque_politique()
+    {
+        // PRIVACY.md, the one of the complete edition, was the only one not to say it (2026-12-29).
+        Assert.True(Sources().Any(s => s.Nom == "AppliWeb.cs" && s.Texte.Contains("Uia.AdresseDocument(", StringComparison.Ordinal)),
+            "Page addresses are no longer read: remove them here, from the policies and from the README.");
+        foreach (var nom in new[] { "README.md", "PRIVACY.md", "PRIVACY-AI-AGENTS-PC.md", "PRIVACY-PC-DASHBOARD.md" })
+        {
+            var texte = Regex.Replace(File.ReadAllText(Path.Combine(Racine, nom)), @"\s+", " ");
+            Assert.True(Regex.IsMatch(texte, "addresses of (the pages shown in Google )?Chrome app windows", RegexOptions.IgnoreCase)
+                && texte.Contains("neither kept nor logged", StringComparison.Ordinal), $"{nom} does not say that page addresses are read.");
+        }
+    }
+
+    [Fact]
     public void Aucun_titre_de_fenetre_au_journal()
     {
         foreach (var (nom, texte) in Sources())
