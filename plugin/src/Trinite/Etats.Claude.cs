@@ -96,6 +96,12 @@ namespace Loupedeck.TrinitePlugin
                 }
                 var depuis = hook?.Quand ?? activite;
                 var vu = regard > depuis || this.Vu(0, id, depuis);
+                if (!vu && LuDansClaude(this._claudeRegarde, this._sessionClaudeAffiche, id, etat, depuis, maintenantUtc))
+                {
+                    this.MarquerVu(0, id);
+                    vu = true;
+                }
+
                 // Session du relais : son dossier (« NexusRelay » depuis NexusRelay 1.12, « claude-projet » avant) ou le titre du réveil.
                 var relais = (cwd is not null && DossiersDuRelais.Any(d => String.Equals(Chemin(cwd), Chemin(Path.Combine(Maison, ".nexus", "relay", d)), StringComparison.OrdinalIgnoreCase)))
                     || TitreDuRelais(titre) || titre.StartsWith("Relais · ", StringComparison.Ordinal);
@@ -116,6 +122,13 @@ namespace Loupedeck.TrinitePlugin
                 }
             }
         }
+
+        // Fin, question ou erreur arrivée dans la conversation que Claude montre à l'utilisateur : l'appli ne note un regard
+        // (lastFocusedAt) qu'en affichant la conversation, la touche restait donc allumée jusqu'à un appui (29/12/2026).
+        // 3 s, comme pour Codex : l'utilisateur est encore là. Un accord attend sa réponse, pas un regard.
+        internal static Boolean LuDansClaude(Boolean claudeRegarde, String? affichee, String id, Etat etat, DateTime depuis, DateTime maintenant) =>
+            claudeRegarde && affichee == id && etat is Etat.Fini or Etat.Attend or Etat.Erreur
+            && maintenant - depuis >= TimeSpan.FromSeconds(3);
 
         // Début de la fiche d'une session, relu quand sa date change ; ratée, sa lecture précédente sert encore et rien n'est
         // gardé : relue au tour suivant.
@@ -233,6 +246,7 @@ namespace Loupedeck.TrinitePlugin
         // Sessions récentes du compte Claude connecté (cliSessionId → organisation), relevées par Claude().
         private IReadOnlyDictionary<String, String> _orgParCliClaude = new Dictionary<String, String>();
         private String? _sessionClaudeAffiche;
+        private Boolean _claudeRegarde; // Claude devant, écran allumé
         private String? _orgQuotaClaude;
         private String? _dossierClaude;
 

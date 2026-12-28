@@ -265,7 +265,9 @@ namespace Loupedeck.TrinitePlugin
 
             this._barreAgyLue = lignes is not null;
             var agyOuvert = Connecteurs.EvenementsActifs("antigravity") && Uia.FenetrePrincipale(Processus[2]) != IntPtr.Zero;
+            var lue = DateTime.UtcNow;
             this._selectionAgy = agyOuvert ? Uia.ConversationAntigravityAffichee() : null;
+            this._selectionAgyLue = lue;
             if (agyOuvert && Uia.ModeleAntigravity() is { } modele && this._quotas[2] is { } quota)
             {
                 var famille = QuotaAntigravity.FamilleModele(modele);

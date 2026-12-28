@@ -26,8 +26,10 @@ public sealed class GarderAllumeTests : IDisposable
 
         public Action? PremierePause { get; init; }
 
+        public TimeSpan Veille { get; init; } // durée où la première pause reste gelée
+
         public Int32 Lancer(String journal) => GarderAllume.Executer(journal,
-            pause: d => { if (this.Heure == this._debut) { this.PremierePause?.Invoke(); } this.Heure += d; },
+            pause: d => { if (this.Heure == this._debut) { this.PremierePause?.Invoke(); this.Heure += this.Veille; } this.Heure += d; },
             outil: o => { lock (this.Ordres) { this.Ordres.Add(o); } return o != "stop" || stopAccepte; },
             processus: () => vivants((this.Heure - this._debut).TotalSeconds, this.Ordres),
             maintenant: () => this.Heure,
@@ -74,6 +76,16 @@ public sealed class GarderAllumeTests : IDisposable
         Assert.Equal(0, poste.Lancer(this.Journal));
         Assert.Equal(["stop"], poste.Ordres);
         Assert.Contains("relancé par son agent", this.Lignes(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Relance_gelee_par_la_veille_du_PC_laisse_le_service()
+    {
+        // The PC sleeps as the screen goes off: the frozen wait ended at wake-up and stopped the service in use.
+        var poste = new Poste((t, ordres) => [(GarderAllume.Service, 1)]) { Veille = TimeSpan.FromMinutes(10) };
+        Assert.Equal(0, poste.Lancer(this.Journal));
+        Assert.Empty(poste.Ordres);
+        Assert.Contains("PC mis en veille", this.Lignes(), StringComparison.Ordinal);
     }
 
     [Fact]

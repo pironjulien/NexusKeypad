@@ -12,6 +12,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The log keeps only the host name of a website key, never its full address.
 - Pressing a connection action again while its disconnection question waits no longer stacks a second question.
 - Connecting or disconnecting an AI keeps its JSON settings indented and their accents readable, instead of rewriting them on one line.
+- Claude's key no longer stays lit for an answer, a question or an error that arrives in the conversation you have in front of you: it counts as seen after 3 seconds, as with Codex. With the screen off, or Claude behind another window, it still calls you.
+- Codex's key keeps blinking while an approval waits, even when another tool finishes or Codex writes to its log meanwhile. An approval you refused goes out as soon as Codex continues.
+- A question from Antigravity no longer goes unnoticed when it comes just after you switched to another of its conversations.
+- An alert seen just before the keypad's plugin restarts no longer lights up again.
+- When the PC goes to sleep as its screen turns off, the keypad no longer goes dead for a few seconds at wake-up.
+- Turning the plugin off or reloading it in Options+ no longer leaves Windows calling code that is gone, which could stop Logi's plugin service.
+- Removing an old installation that fails midway no longer leaves Claude's settings naming a deleted folder.
 - A Claude or Codex file locked for an instant is read again at the next turn: its conversation could stay hidden until the app wrote the file again.
 
 ### Removed

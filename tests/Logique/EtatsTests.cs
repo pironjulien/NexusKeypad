@@ -287,6 +287,42 @@ public sealed class EtatsTests
     }
 
     [Fact]
+    public void Fin_sous_les_yeux_dans_Claude_est_vue()
+    {
+        var maintenant = DateTime.UtcNow;
+        var fin = maintenant.AddSeconds(-10);
+        foreach (var etat in new[] { Etat.Fini, Etat.Attend, Etat.Erreur })
+        {
+            Vrai(Observateur.LuDansClaude(true, "c", "c", etat, fin, maintenant), "affichée devant → vue : " + etat);
+        }
+
+        Vrai(!Observateur.LuDansClaude(false, "c", "c", Etat.Fini, fin, maintenant), "Claude pas devant ou écran éteint → l'alerte reste");
+        Vrai(!Observateur.LuDansClaude(true, "autre", "c", Etat.Fini, fin, maintenant), "autre conversation affichée → l'alerte reste");
+        Vrai(!Observateur.LuDansClaude(true, null, "c", Etat.Fini, fin, maintenant), "affichage inconnu → rien de déduit");
+        Vrai(!Observateur.LuDansClaude(true, "c", "c", Etat.Fini, maintenant.AddSeconds(-1), maintenant), "fin trop fraîche");
+        Vrai(!Observateur.LuDansClaude(true, "c", "c", Etat.Autorisation, fin, maintenant), "un accord attend sa réponse, pas un regard");
+    }
+
+    [Fact]
+    public void Un_regard_garde_son_heure_et_le_plus_recent_reste()
+    {
+        // Antigravity's displayed view is read every 3 s: marked at the time of that read, never after a newer press.
+        var vues = new System.Collections.Concurrent.ConcurrentDictionary<String, DateTime>();
+        var lue = DateTime.UtcNow;
+        Vrai(Observateur.NoterRegard(vues, "2:a", lue) && vues["2:a"] == lue, "noté à l'heure de la lecture");
+        Vrai(!Observateur.NoterRegard(vues, "2:a", lue), "même lecture au tour suivant : rien à garder");
+        Vrai(Observateur.NoterRegard(vues, "2:a", lue.AddSeconds(2)), "appui plus récent");
+        Vrai(!Observateur.NoterRegard(vues, "2:a", lue) && vues["2:a"] == lue.AddSeconds(2), "une lecture d'avant n'efface pas l'appui");
+    }
+
+    [Fact]
+    public void Abonnement_a_l_ecran_retire_a_l_arret()
+    {
+        Vrai(Observateur.ArreterEcran(), "abonnement rendu à Windows");
+        Vrai(!Observateur.ArreterEcran(), "une seule fois");
+    }
+
+    [Fact]
     public void Arret_par_echap_repasse_au_repos()
     {
         // Escape sends no hook; the app still moves lastTurnEdgeAt when the turn stops.

@@ -1244,6 +1244,7 @@ namespace Loupedeck.TrinitePlugin
                 }
             }
 
+            _ = Observateur.ArreterEcran();
             this._observateur.Telephone.Dispose();
         }
     }

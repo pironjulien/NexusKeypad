@@ -331,11 +331,6 @@ namespace Loupedeck.TrinitePlugin
                     Ecrire(reglagesClaude, reglages);
                 }
 
-                if (!pose && Directory.Exists(catalogue))
-                {
-                    Directory.Delete(catalogue, recursive: true); // plus cité par les réglages
-                }
-
                 if (Directory.Exists(Path.GetDirectoryName(hooksAntigravity)) && Lire(hooksAntigravity) is { } hooks
                     && (pose || hooks.ContainsKey(CleAntigravity)))
                 {
@@ -344,6 +339,19 @@ namespace Loupedeck.TrinitePlugin
                     ArrangerAntigravity(hooks, !pose ? null
                         : SansEspace(exe) ?? throw new IOException("Le chemin du hook n'a pas de forme courte sans espace."));
                     Ecrire(hooksAntigravity, hooks);
+                }
+
+                // Après les deux écritures : un échec chez Antigravity remet des réglages de Claude qui citent ce catalogue.
+                if (!pose && Directory.Exists(catalogue))
+                {
+                    try
+                    {
+                        Directory.Delete(catalogue, recursive: true);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        PluginLog.Warning(ex, "états en direct : ancien catalogue du quota non supprimé");
+                    }
                 }
 
                 PluginLog.Info(pose ? "états en direct posés" : "états en direct retirés");

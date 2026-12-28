@@ -212,8 +212,6 @@ namespace Loupedeck.TrinitePlugin
             return (sujet, source);
         }
 
-        private String Sujet(FileInfo f) => this.SujetEtSource(f).Sujet;
-
         // Quota de Codex : le dernier « token_count » de ses journaux de session (Codex LB, l'agrégateur de comptes, est
         // arrêté depuis le 27/11/2026).
         private Quota? QuotaCodex() => QuotaCodexJournaux();
@@ -428,6 +426,7 @@ namespace Loupedeck.TrinitePlugin
             private DateTime _debutTour = DateTime.MinValue;
             private String? _tour;
             private DateTime _dernierEvenement = DateTime.MinValue;
+            private DateTime _derniereEtape = DateTime.MinValue; // le modèle a continué : début de tour, réflexion, message, appel
             private Boolean _tourTermine;
 
             // Questions posées par request_user_input_async (call_id → heure) : Codex continue son tour sans attendre, la
@@ -467,7 +466,11 @@ namespace Loupedeck.TrinitePlugin
                     }
 
                     var quand = DateTimeOffset.FromUnixTimeMilliseconds((Int64)(h.GetProperty("at").GetDouble() * 1000)).UtcDateTime;
-                    if (quand < this._dernierEvenement || quand > maintenant) { return journal; }
+                    var noteEtat = h.GetProperty("state").GetString();
+                    // Une demande attend tant que le modèle n'a pas continué : un compte de jetons ou la fin d'un autre outil
+                    // écrits après elle ne l'éteignent pas (29/12/2026).
+                    var depassee = noteEtat is "perm" or "wait" ? Demande(h, noteEtat, quand) < this._derniereEtape : quand < this._dernierEvenement;
+                    if (depassee || quand > maintenant) { return journal; }
                     var evenement = h.GetProperty("event").GetString();
                     if (evenement is not ("UserPromptSubmit" or "PreToolUse" or "PostToolUse" or "PermissionRequest"
                         or "SubagentStart" or "SubagentStop" or "Stop" or "Interrupt" or "SessionStart" or "SessionEnd"))
@@ -476,7 +479,7 @@ namespace Loupedeck.TrinitePlugin
                     }
 
                     var age = maintenant - quand;
-                    Etat? etat = h.GetProperty("state").GetString() switch
+                    Etat? etat = noteEtat switch
                     {
                         "run" when age < TimeSpan.FromHours(2) => Etat.Travaille,
                         "perm" when age < Fenetre => Etat.Autorisation,
@@ -493,6 +496,21 @@ namespace Loupedeck.TrinitePlugin
                 }
             }
 
+            // Heure de la demande elle-même : les hooks des autres outils redatent le fichier, et un accord refusé y reste noté
+            // jusqu'à la fin du tour.
+            private static DateTime Demande(JsonElement hook, String etat, DateTime quand)
+            {
+                var heures = hook.TryGetProperty("tools", out var outils)
+                    ? outils.EnumerateObject().Where(o => o.Value.GetProperty("state").GetString() == etat)
+                        .Select(o => o.Value.GetProperty("at").GetDouble()).ToArray()
+                    : [];
+                return heures.Length > 0 ? DateTimeOffset.FromUnixTimeMilliseconds((Int64)(heures.Max() * 1000)).UtcDateTime : quand;
+            }
+
+            // Réponses du modèle dans le journal (response_item) ; les sorties d'outils n'en sont pas.
+            private static readonly String[] Etapes = ["\"type\":\"reasoning\"", "\"role\":\"assistant\"",
+                "\"type\":\"function_call\"", "\"type\":\"custom_tool_call\"", "\"type\":\"local_shell_call\""];
+
             // Signes que le travail a repris après un accord.
             private static readonly String[] Reprise = ["\"type\":\"exec_command_begin\"", "\"type\":\"patch_apply_begin\"",
                 "\"type\":\"mcp_tool_call_begin\"", "\"type\":\"agent_message\"", "\"type\":\"agent_reasoning\""];
@@ -503,6 +521,7 @@ namespace Loupedeck.TrinitePlugin
                 if (quand > this._dernierEvenement) { this._dernierEvenement = quand; }
                 if (ligne.Contains("\"response_item\"", StringComparison.Ordinal))
                 {
+                    if (quand > this._derniereEtape && Etapes.Any(e => ligne.Contains(e, StringComparison.Ordinal))) { this._derniereEtape = quand; }
                     this.LireQuestion(ligne, parDefaut);
                     return;
                 }
@@ -512,8 +531,10 @@ namespace Loupedeck.TrinitePlugin
                     return;
                 }
 
+                if (quand > this._derniereEtape && Reprise.Any(r => ligne.Contains(r, StringComparison.Ordinal))) { this._derniereEtape = quand; }
                 if (ligne.Contains("\"type\":\"task_started\"", StringComparison.Ordinal))
                 {
+                    if (quand > this._derniereEtape) { this._derniereEtape = quand; }
                     this._debutTour = quand;
                     this._tour = Champ(ligne, "turn_id");
                     this._tourTermine = false;

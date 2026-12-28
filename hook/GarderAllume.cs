@@ -74,7 +74,15 @@ public static class GarderAllume
     {
         try
         {
+            var avant = maintenant();
             pause(TimeSpan.FromSeconds(3)); // l'ordre GoToSleep de l'agent est passé
+            if (maintenant() - avant > TimeSpan.FromSeconds(10))
+            {
+                // Gelée par la veille du PC, la relance arrêtait le service au réveil, sous les doigts de l'utilisateur (21/12).
+                Ecrire(journal, "INFO ", "pad gardé allumé : PC mis en veille pendant l'attente, service laissé");
+                return 0;
+            }
+
             var anciens = processus().Select(p => p.Id).ToHashSet();
             // Un arrêt annoncé en échec a pu arrêter le service quand même : la surveillance suit dans tous les cas.
             var arret = outil("stop");

@@ -74,6 +74,8 @@ namespace Loupedeck.TrinitePlugin
                 return;
             }
 
+            // Baissé avant la copie : un regard noté par le fil des gestes pendant l'écriture est gardé au passage suivant.
+            this._vuesChangees = false;
             try
             {
                 var limite = DateTime.UtcNow - Fenetre;
@@ -88,12 +90,11 @@ namespace Loupedeck.TrinitePlugin
                     GarderNonLus(DossierVues, nonLus); // après les regards : jamais une liste en avance sur eux
                 }
 
-                this._vuesChangees = false;
                 this._vuesGardees = DateTime.UtcNow;
             }
             catch (Exception)
             {
-                // réessayé au tour suivant
+                this._vuesChangees = true; // réessayé au tour suivant
             }
         }
         private readonly Dictionary<String, (DateTime Ecrit, String Meta)> _cacheClaude = [];
@@ -112,6 +113,7 @@ namespace Loupedeck.TrinitePlugin
         private DateTime _quotaAgyLu = QuotaAntigravity.Lu(); // heure du dernier relevé publié par le sidecar
         private DateTime? _agyOuvertDepuis; // null : Antigravity fermé
         private String? _selectionAgy;
+        private DateTime _selectionAgyLue = DateTime.MinValue; // écrite après la sélection et lue avant elle : jamais plus récente
         private Int64 _tour;
         private (DateTime Ecrit, String? Compte) _compteClaude = (DateTime.MinValue, null);
         private String? _perimetreQuotaClaude;
@@ -214,11 +216,18 @@ namespace Loupedeck.TrinitePlugin
             return agent == 2 ? this._selectionAgy : null;
         }
 
-        public void MarquerVu(Int32 agent, String id)
+        public void MarquerVu(Int32 agent, String id, DateTime? quand = null)
         {
-            this._vues[$"{agent}:{id}"] = DateTime.UtcNow;
-            this._vuesChangees = true;
+            if (NoterRegard(this._vues, $"{agent}:{id}", quand ?? DateTime.UtcNow))
+            {
+                this._vuesChangees = true;
+            }
         }
+
+        // Le regard le plus récent reste : une vue relevée avant un appui n'efface pas cet appui.
+        internal static Boolean NoterRegard(ConcurrentDictionary<String, DateTime> vues, String cle, DateTime quand) =>
+            (!vues.TryGetValue(cle, out var avant) || quand > avant)
+            && vues.AddOrUpdate(cle, quand, (_, autre) => autre > quand ? autre : quand) == quand;
 
         public Instantane Lire()
         {
@@ -231,13 +240,16 @@ namespace Loupedeck.TrinitePlugin
 
             var ouverte = Enumerable.Range(0, Processus.Length).Select(this.Lancee).ToArray();
             this.SuivreNonLusCodex();
+            var selAgyLue = this._selectionAgyLue;
             var selAgy = this._selectionAgy;
             // Écran éteint, personne ne regarde : la conversation laissée devant doit encore pouvoir appeler (22/12).
             var eteint = this.EcranEteint();
+            this._claudeRegarde = !eteint && premier == Processus[0];
             this._codexRegarde = !eteint && premier == Processus[1];
             if (!eteint && premier == Processus[2] && selAgy is not null)
             {
-                this.MarquerVu(2, selAgy);
+                // À l'heure de la lecture, pas du tour : une question posée depuis, la vue déjà changée, n'a pas été vue.
+                this.MarquerVu(2, selAgy, selAgyLue);
             }
 
             List<Conversation>[] listes;

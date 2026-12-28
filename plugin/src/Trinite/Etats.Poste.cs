@@ -11,6 +11,7 @@ namespace Loupedeck.TrinitePlugin
     using System.Text;
     using System.Text.Json;
     using System.Text.RegularExpressions;
+    using System.Threading;
 
     // Le poste : écran éteint, inactivité de l'utilisateur, appli au premier plan.
     public sealed partial class Observateur
@@ -31,6 +32,9 @@ namespace Loupedeck.TrinitePlugin
         // encore répondu : deviné « allumé » puis annoncé « éteint », l'écran semblait s'éteindre à l'instant et le service
         // Logi était relancé en boucle, toutes les 22 s (27/11).
         public Boolean EcranConnu { get; private set; }
+
+        // À l'arrêt du plugin : Windows ne doit plus appeler un code que Logi peut décharger.
+        internal static Boolean ArreterEcran() => EtatAffichage.Arreter();
 
         // Pour l'édition PC Dashboard, qui ne lit rien d'autre ici.
         public Boolean Eteint => this.EcranEteint();
@@ -195,6 +199,7 @@ namespace Loupedeck.TrinitePlugin
             private static readonly Guid Affichage = new("6fe69556-704a-47a0-8f24-c28d936fda47");
             private static readonly RappelAlimentation Rappel = Changement; // gardé en vie pour Windows
             private static volatile Int32 _etat = -1;
+            private static IntPtr _abonnement;
 
             // -1 tant que Windows n'a rien annoncé.
             public static Int32 Etat => _etat;
@@ -204,7 +209,7 @@ namespace Loupedeck.TrinitePlugin
                 try
                 {
                     var abonnement = new DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS { Callback = Rappel };
-                    var erreur = PowerSettingRegisterNotification(ref Affichage, DEVICE_NOTIFY_CALLBACK, ref abonnement, out _);
+                    var erreur = PowerSettingRegisterNotification(ref Affichage, DEVICE_NOTIFY_CALLBACK, ref abonnement, out _abonnement);
                     if (erreur != 0)
                     {
                         PluginLog.Warning($"état de l'écran : abonnement refusé ({erreur}), deviné par l'inactivité");
@@ -214,6 +219,15 @@ namespace Loupedeck.TrinitePlugin
                 {
                     PluginLog.Error(e, "état de l'écran");
                 }
+            }
+
+            // Vrai si un abonnement a été retiré ; l'état redevient inconnu.
+            public static Boolean Arreter()
+            {
+                var abonnement = Interlocked.Exchange(ref _abonnement, IntPtr.Zero);
+                var retire = abonnement != IntPtr.Zero && PowerSettingUnregisterNotification(abonnement) == 0;
+                _etat = -1;
+                return retire;
             }
 
             private static UInt32 Changement(IntPtr contexte, UInt32 type, IntPtr reglage)
@@ -242,6 +256,9 @@ namespace Loupedeck.TrinitePlugin
 
             [DllImport("powrprof.dll")]
             private static extern UInt32 PowerSettingRegisterNotification(ref Guid settingGuid, UInt32 flags, ref DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS recipient, out IntPtr registrationHandle);
+
+            [DllImport("powrprof.dll")]
+            private static extern UInt32 PowerSettingUnregisterNotification(IntPtr registrationHandle);
         }
 
         private static readonly Guid SousGroupeVideo = new("7516b95f-f776-4464-8c53-06167f40cc99"); // GUID_VIDEO_SUBGROUP

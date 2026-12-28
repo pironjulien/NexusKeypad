@@ -167,6 +167,30 @@ public sealed class JournalCodexTests
     }
 
     [Fact]
+    public void Accord_Codex_garde_tant_que_le_modele_n_a_pas_continue()
+    {
+        var debut = Debut.Replace("\"task_started\"", "\"task_started\",\"turn_id\":\"tour-a\"");
+        var perm = HookCodex("perm", "PermissionRequest");
+        var jetons = L("20:50:00.100", "\"type\":\"token_usage_record\",\"payload\":{\"input_tokens\":1}");
+        var autreFini = L("20:50:02.000", "\"type\":\"event_msg\",\"payload\":{\"type\":\"item_completed\",\"item\":{\"type\":\"CommandExecution\",\"id\":\"exec-b\"}}");
+        String[] attente = [debut, Appel("20:49:59.000", "call_a"), jetons, autreFini, Sortie("20:50:02.100", "call_b")];
+        Vrai(Fusion(attente, perm) == Etat.Autorisation, "jetons et fin d'un autre outil : l'accord attend toujours");
+        Vrai(Fusion(attente, HookCodex("wait", "PreToolUse")) == Etat.Attend, "une question bloquante aussi");
+        Vrai(Fusion(attente, HookCodex("run", "PostToolUse", heure: "20:50:03.000")) == Etat.Travaille, "accord donné, outil fini → travaille");
+
+        foreach (var suite in new[] { "\"type\":\"reasoning\"", "\"type\":\"message\",\"role\":\"assistant\"", "\"type\":\"function_call\",\"call_id\":\"call_c\"" })
+        {
+            Vrai(Fusion([.. attente, L("20:50:05.000", "\"type\":\"response_item\",\"payload\":{" + suite + "}")], perm) == Etat.Travaille, "accord refusé, le modèle continue : " + suite);
+        }
+
+        // The hook keeps a refused request as "perm" and a later tool dates its file again: the request's own time counts.
+        static String Redate(String heureHook) => HookCodex("perm", "PreToolUse", heure: heureHook)[..^1] + ",\"tools\":{\"exec-a\":{\"state\":\"perm\",\"at\":"
+            + (DateTimeOffset.Parse("2026-10-27T20:50:00Z", System.Globalization.CultureInfo.InvariantCulture).ToUnixTimeMilliseconds() / 1000.0).ToString(System.Globalization.CultureInfo.InvariantCulture) + "}}}";
+        Vrai(Fusion(attente, Redate("20:50:03.000")) == Etat.Autorisation, "autre outil lancé pendant l'attente → l'accord reste");
+        Vrai(Fusion([.. attente, Appel("20:50:05.000", "call_c")], Redate("20:50:06.000")) == Etat.Travaille, "accord refusé puis nouvel outil → ne revient pas");
+    }
+
+    [Fact]
     public void Chat_du_relais_par_son_dossier()
     {
         // Relay wake: a chat the relay opened (its registers), or one opened in its own project folder. Codex lists that

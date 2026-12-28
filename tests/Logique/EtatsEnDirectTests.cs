@@ -115,6 +115,31 @@ public sealed class EtatsEnDirectTests
     }
 
     [Fact]
+    public void Retrait_echoue_chez_Antigravity_garde_le_catalogue_de_Claude()
+    {
+        // Claude's settings are put back and still name the catalog: it must still be there.
+        var dossier = Directory.CreateTempSubdirectory("nexus-etats-retrait").FullName;
+        try
+        {
+            var claude = Path.Combine(dossier, ".claude", "settings.json");
+            var gemini = Path.Combine(dossier, ".gemini", "config", "hooks.json");
+            var catalogue = Path.Combine(dossier, "claude-marketplace");
+            Directory.CreateDirectory(Path.GetDirectoryName(claude)!);
+            Directory.CreateDirectory(catalogue);
+            Directory.CreateDirectory(gemini + ".nexuskeypad.tmp"); // its write fails
+            File.WriteAllText(claude, """{"extraKnownMarketplaces": {"nexuskeypad": {}}}""");
+            File.WriteAllText(gemini, """{"trinite-pad": {}}""");
+            var avant = File.ReadAllText(claude);
+            Vrai(!EtatsEnDirect.Appliquer(null, false, claude, gemini, catalogue: catalogue), "retrait refusé");
+            Vrai(File.ReadAllText(claude) == avant && Directory.Exists(catalogue), "réglages remis, catalogue encore là");
+        }
+        finally
+        {
+            Directory.Delete(dossier, true);
+        }
+    }
+
+    [Fact]
     public void Pose_et_retrait_dans_des_profils_d_essai()
     {
         var dossier = Directory.CreateTempSubdirectory("nexus-etats").FullName;
