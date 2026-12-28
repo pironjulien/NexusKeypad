@@ -367,7 +367,6 @@ namespace Loupedeck.TrinitePlugin
                         }
                         finally
                         {
-                            this._observateur.NoterGeste(); // 10 s sans relevé à interface, comptées après le geste
                             issue.TrySetResult("fait"); // refus éventuel du geste : au journal
                         }
                     }
@@ -429,7 +428,6 @@ namespace Loupedeck.TrinitePlugin
         {
             var scene = this.Scene();
             this._appuis[touche] = scene.Temps;
-            this._observateur.NoterGeste();
             this.Envoyer(touche);
 
             // Une touche qui amène une fenêtre devant prend un numéro dès l'appui : une descente n'est valable que tant

@@ -35,26 +35,6 @@ namespace Loupedeck.TrinitePlugin
         // Pour l'édition PC Dashboard, qui ne lit rien d'autre ici.
         public Boolean Eteint => this.EcranEteint();
 
-        // Poste verrouillé : le bureau de saisie n'est plus celui de l'utilisateur, il ne peut ni être ouvert ni activé.
-        // (Chercher le processus LogonUI énumérait tous les processus, une vingtaine de ms chaque seconde.)
-        private static Boolean Verrouille()
-        {
-            var bureau = OpenInputDesktop(0, false, DESKTOP_SWITCHDESKTOP);
-            if (bureau == IntPtr.Zero)
-            {
-                return true;
-            }
-
-            try
-            {
-                return !SwitchDesktop(bureau);
-            }
-            finally
-            {
-                CloseDesktop(bureau);
-            }
-        }
-
 #if !POSTE
         // Appli d'une IA lancée : le processus déjà trouvé vit encore, sinon une recherche par nom (le plus ancien, celui
         // de l'appli, pas d'un onglet), au plus toutes les 3 s quand elle est fermée. Chercher par nom énumère tous les
@@ -318,17 +298,6 @@ namespace Loupedeck.TrinitePlugin
 
         [DllImport("user32.dll")]
         private static extern Boolean GetLastInputInfo(ref LASTINPUTINFO plii);
-
-        private const UInt32 DESKTOP_SWITCHDESKTOP = 0x0100;
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern IntPtr OpenInputDesktop(UInt32 dwFlags, Boolean fInherit, UInt32 dwDesiredAccess);
-
-        [DllImport("user32.dll")]
-        private static extern Boolean SwitchDesktop(IntPtr hDesktop);
-
-        [DllImport("user32.dll")]
-        private static extern Boolean CloseDesktop(IntPtr hDesktop);
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();

@@ -275,16 +275,6 @@ namespace Loupedeck.TrinitePlugin
             return agent == 2 ? this._selectionAgy : null;
         }
 
-#endif
-        // Un appui du pad, noté par le moteur : la page Models d'Antigravity n'est jamais ouverte pendant un geste ni dans
-        // les 10 s qui suivent (une interface ouverte prenait le clavier du geste, 23/10).
-        public void NoterGeste() => this._dernierGeste = DateTime.UtcNow;
-
-        private DateTime _dernierGeste = DateTime.MinValue;
-
-        private Boolean SansGesteRecent() => DateTime.UtcNow - this._dernierGeste > TimeSpan.FromSeconds(10);
-
-#if !POSTE
         public void MarquerVu(Int32 agent, String id)
         {
             this._vues[$"{agent}:{id}"] = DateTime.UtcNow;

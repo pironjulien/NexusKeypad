@@ -250,14 +250,6 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        private static void Bord(BitmapBuilder b, BitmapColor c, Int32 e)
-        {
-            b.FillRectangle(0, 0, T, e, c);
-            b.FillRectangle(0, T - e, T, e, c);
-            b.FillRectangle(0, e, e, T - 2 * e, c);
-            b.FillRectangle(T - e, e, e, T - 2 * e, c);
-        }
-
         private static void Carte(BitmapBuilder b, String[] carte, Int32 x0, Int32 y0, Int32 p, BitmapColor c)
         {
             for (var y = 0; y < carte.Length; y++)

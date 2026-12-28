@@ -252,10 +252,6 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        private static Boolean ClaudePresent => Directory.Exists(Path.GetDirectoryName(ReglagesClaude));
-
-        private static Boolean AntigravityPresent => Directory.Exists(Path.GetDirectoryName(HooksAntigravity));
-
         // Posés par le pad (paquet ou sources), chez Claude ou chez Antigravity.
         public static Boolean Poses() =>
             ClaudeAvecPad(Lire(ReglagesClaude)) || Lire(HooksAntigravity)?.ContainsKey(CleAntigravity) == true;

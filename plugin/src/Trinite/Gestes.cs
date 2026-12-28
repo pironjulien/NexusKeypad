@@ -957,52 +957,12 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        // Saisie Unicode, indépendante de la disposition du clavier (AZERTY) ; vrai si toutes les touches sont parties.
-        private static Boolean Taper(String texte)
-        {
-            var entrees = texte.SelectMany(c => new[] { Unicode(c, 0), Unicode(c, KEYEVENTF_KEYUP) }).ToArray();
-            return SendInput((UInt32)entrees.Length, entrees, Marshal.SizeOf<INPUT>()) == entrees.Length;
-        }
-
-        private static INPUT Unicode(Char c, UInt32 drapeaux) => new()
-        {
-            type = 1,
-            ki = new KEYBDINPUT { wScan = c, dwFlags = KEYEVENTF_UNICODE | drapeaux },
-        };
-
         private const Byte VK_LWIN = 0x5B;
         private const Byte VK_F24 = 0x87;
         private const Byte VK_ESCAPE = 0x1B;
         private const Byte VK_RIGHT = 0x27;
-        private const Byte VK_RETURN = 0x0D;
         private const Byte VK_CONTROL = 0x11;
         private const Byte VK_MENU = 0x12; // Alt
-        private const UInt32 KEYEVENTF_KEYUP = 0x0002;
-        private const UInt32 KEYEVENTF_UNICODE = 0x0004;
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct KEYBDINPUT
-        {
-            public UInt16 wVk;
-            public UInt16 wScan;
-            public UInt32 dwFlags;
-            public UInt32 time;
-            public IntPtr dwExtraInfo;
-        }
-
-        // INPUT : union clavier / souris ; la taille doit couvrir MOUSEINPUT (la plus grande) pour SendInput.
-        [StructLayout(LayoutKind.Explicit, Size = 40)]
-        private struct INPUT
-        {
-            [FieldOffset(0)]
-            public UInt32 type;
-
-            [FieldOffset(8)]
-            public KEYBDINPUT ki;
-        }
-
-        [DllImport("user32.dll")]
-        private static extern UInt32 SendInput(UInt32 nInputs, INPUT[] pInputs, Int32 cbSize);
 
         [DllImport("user32.dll")]
         private static extern void keybd_event(Byte bVk, Byte bScan, UInt32 dwFlags, UIntPtr dwExtraInfo);

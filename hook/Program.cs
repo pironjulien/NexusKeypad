@@ -201,9 +201,7 @@ public static class Program
     // Texte du dernier message de l'assistant dans le journal du tour (fin du fichier seulement). Claude : lignes
     // {"type": "assistant", "message": {...}} ; Antigravity : {"type": "PLANNER_RESPONSE", "content": ...}, son
     // transcriptPath pouvant être un dossier de morceaux (le plus récent fait foi).
-    public static string DerniereReponse(string journal) => DerniereReponseEtId(journal).Texte;
-
-    // Même lecture, avec l'uuid de la ligne (Claude) : le résumé de fin de tour que l'appli écrit ensuite dans sa fiche
+    // Avec l'uuid de la ligne (Claude) : le résumé de fin de tour que l'appli écrit ensuite dans sa fiche
     // (postTurnSummary.summarizes_uuid) se rattache ainsi à ce tour-ci, jamais à un ancien.
     public static (string Texte, string Id) DerniereReponseEtId(string journal)
     {

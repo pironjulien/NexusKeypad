@@ -26,11 +26,8 @@ namespace Loupedeck.TrinitePlugin
         private const Int32 TypeDocument = 50030; // UIA_DocumentControlTypeId
         private const Int32 MotifInvoke = 10000;
         private const Int32 MotifToggle = 10015;
-        private const Int32 MotifDefilement = 10004; // UIA_ScrollPatternId
         private const Int32 MotifDeplier = 10005; // UIA_ExpandCollapsePatternId
         private const Int32 Rectangle = 30001; // UIA_BoundingRectanglePropertyId : gauche, haut, largeur, hauteur
-        private const Int32 DefilementPossible = 30034; // UIA_IsScrollPatternAvailablePropertyId
-        private const Int32 DefilementVertical = 30058; // UIA_ScrollVerticallyScrollablePropertyId (30057 : horizontal)
         private const Int32 SousChaine = 2; // PropertyConditionFlags_MatchSubstring
 
 #if !POSTE
@@ -309,9 +306,6 @@ namespace Loupedeck.TrinitePlugin
 
             return null;
         }
-
-        // Une dictée de Claude est en cours : son bouton « Arrêter la dictée » est là (rien n'est cliqué).
-        public static Boolean DicteeClaude() => DicteeClaudeObservee() == true;
 
         // Sans fenêtre ou sans commande micro lisible, l'absence du bouton d'arrêt ne prouve pas un micro arrêté.
         public static Boolean? DicteeClaudeObservee()
@@ -774,14 +768,6 @@ namespace Loupedeck.TrinitePlugin
         private interface IUIAutomationTogglePattern
         {
             void Toggle();
-        }
-
-        [ComImport, Guid("88f4d42a-e881-459d-a77c-73bbbb7e02dc"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IUIAutomationScrollPattern
-        {
-            void Scroll();
-
-            void SetScrollPercent(Double horizontal, Double vertical);
         }
 
         [ComImport, Guid("619be086-1f4e-4ee4-bafa-210128738730"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

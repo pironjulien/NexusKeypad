@@ -90,9 +90,6 @@ namespace Loupedeck.TrinitePlugin
             }
             return paires;
         }
-
-        // Pour compatibilité : Codex ou Antigravity travaille pour Claude par le relais.
-        public Boolean PourClaude(Int32 agent) => this.Conversations[agent].Any(c => c is { Relais: true, Etat: Etat.Travaille or Etat.EnFond } && (c.Source == 0 || c.Source < 0));
 #endif
 
         // État d'ensemble d'une IA : sa conversation la plus pressante.
