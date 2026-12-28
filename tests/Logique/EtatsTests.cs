@@ -8,6 +8,28 @@ public sealed class EtatsTests
 {
     internal static readonly DateTime Maintenant = DateTime.UtcNow;
 
+    [Fact]
+    public void Tete_de_Codex_ouvre_l_alerte_nee_apres_sa_derniere_ouverture()
+    {
+        // Codex never says which chat it shows: the last one the pad opened stands for it, and the user may have left it since.
+        var ouverture = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+        Conversation Codex(String id, Etat etat, Int32 minutes) =>
+            new(1, id, id, etat, ouverture.AddMinutes(minutes), ouverture.AddMinutes(minutes), false);
+        var (a, b) = (Codex("a", Etat.Autorisation, 5), Codex("b", Etat.Repos, -5));
+        Assert.Equal(a, Moteur.Choisir([a], true, 0, ouverture)); // only chat: the press did nothing but bring Codex forward
+        Assert.Equal(a, Moteur.Choisir([a, b], true, 0, ouverture)); // the other chat was opened instead
+        // Opened by the press, still waiting: taken as shown, the next press goes on to the following chat.
+        Assert.Null(Moteur.Choisir([a], true, 0, a.Depuis.AddSeconds(10)));
+        Assert.Equal(b, Moteur.Choisir([a, b], true, 0, a.Depuis.AddSeconds(10)));
+        // Claude and Antigravity say what they show: an alert already on screen is not opened again.
+        Assert.Null(Moteur.Choisir([a], true, 0, null));
+        Assert.Equal(b, Moteur.Choisir([a, b], true, 0, null));
+        // The alert is shown nowhere: opened, whether the app is in front or not.
+        Assert.Equal(a, Moteur.Choisir([a, b], true, 1, ouverture));
+        Assert.Equal(a, Moteur.Choisir([a, b], false, -1, null));
+        Assert.Null(Moteur.Choisir([b], false, -1, null));
+    }
+
     internal static Conversation C(Int32 a, Etat e, Boolean vu = false, Boolean relais = false) =>
         new(a, "id", "titre", e, Maintenant, Maintenant, vu, relais);
 

@@ -102,9 +102,8 @@ namespace Loupedeck.TrinitePlugin
 
             if (lancement.Etat == EtatLancement.Masquee)
             {
-                // Port et propriétaire déjà vérifiés : une fenêtre fermée dans la zone de notification n'est pas
-                // une opération en cours. Comme pour une appli arrêtée, le connecteur reste prêt à l'ouvrir.
-                // Lanceurs.Connecte reste faux jusqu'à la preuve de la page après l'ouverture.
+                // Une fenêtre fermée dans la zone de notification n'est pas une opération en cours. Comme pour une appli
+                // arrêtée, le connecteur reste prêt à l'ouvrir.
                 return configuration with { Detail = "Connector ready; the app window is closed. Press its character to reopen it." };
             }
 

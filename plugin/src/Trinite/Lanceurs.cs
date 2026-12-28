@@ -177,9 +177,18 @@ namespace Loupedeck.TrinitePlugin
         // conversations et son quota viennent du sidecar du connecteur, sa vue d'UI Automation).
         internal static ProcessStartInfo CommandeAntigravity(String exe) => new(exe) { WorkingDirectory = Path.GetDirectoryName(exe) };
 
+        private static String? _antigravity;
+
+        // Demandé toutes les 5 s tant qu'Antigravity est fermé : trouvé une fois, il n'est plus cherché tant qu'il reste valide
+        // (parcours du menu Démarrer et, sans raccourci, un powershell.exe à chaque fois).
+        public static String? AntigravityExecutable() => Retenir(ref _antigravity, ExecutableAntigravity, ChercherAntigravity);
+
+        internal static String? Retenir(ref String? connu, Func<String?, Boolean> valide, Func<String?> chercher) =>
+            valide(connu) ? connu : connu = chercher();
+
         // Le raccourci créé par l'installation officielle est la source principale, sans reprendre ses arguments.
         // Les exécutables trouvés hors raccourci doivent aussi avoir une signature Google valide.
-        public static String? AntigravityExecutable()
+        private static String? ChercherAntigravity()
         {
             foreach (var dossier in new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.CommonPrograms,
                 Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.CommonDesktopDirectory })
@@ -292,23 +301,8 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        // Claude : son processus ; Codex : sa fenêtre visible ; Antigravity : la publication de son sidecar.
-        public static Boolean Connecte(Int32 agent)
-        {
-            if (agent is not (1 or 2))
-            {
-                return agent == 0 && LireProcessus(0).Count > 0;
-            }
-
-            try
-            {
-                return VerifierConnexion(agent, LireProcessus(agent)).Etat == EtatLancement.Pret;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
+        // L'appli officielle elle-même est lancée, avec ou sans fenêtre.
+        public static Boolean Ouverte(Int32 agent) => LireProcessus(agent).Count > 0;
 
         private static PreparationLancement VerifierConnexion(Int32 agent, List<Int32> processus)
         {
@@ -359,12 +353,13 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        // Antigravity ouvert : relié dès que son sidecar publie (toutes les 3 s) ; sinon la liaison est seulement inconnue,
-        // jamais « à relancer » (le sidecar démarre avec lui, il peut être en train de le faire).
+        // Antigravity ouvert sans fenêtre (zone de notification) : sa fenêtre est seulement rouverte, même si le sidecar se tait.
+        // Fenêtre visible : relié dès que son sidecar publie (toutes les 3 s) ; sinon la liaison est seulement inconnue, jamais
+        // « à relancer » (le sidecar démarre avec lui, il peut être en train de le faire).
         internal static PreparationLancement EtatAntigravity(Boolean fenetreVisible, TimeSpan agePublication) =>
-            agePublication > FraicheurAgy ? new(EtatLancement.Erreur, "Antigravity's NexusKeypad sidecar has not published yet; normal app use remains available")
-            : fenetreVisible ? new(EtatLancement.Pret, "app connected through its sidecar")
-            : new(EtatLancement.Masquee, "sidecar running; reopen the app window without restarting");
+            !fenetreVisible ? new(EtatLancement.Masquee, "app running; reopen its window without restarting")
+            : agePublication > FraicheurAgy ? new(EtatLancement.Erreur, "Antigravity's NexusKeypad sidecar has not published yet; normal app use remains available")
+            : new(EtatLancement.Pret, "app connected through its sidecar");
 
         // Codex ouvert : relié dès que sa fenêtre est visible (rien à relancer : aucun port de débogage) ; ouvert sans fenêtre
         // (zone de notification), sa fenêtre est seulement rouverte.

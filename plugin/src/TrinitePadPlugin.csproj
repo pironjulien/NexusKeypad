@@ -77,7 +77,7 @@
        décompile ne doit voir que la fonction déclarée). -->
   <ItemGroup Condition="'$(Edition)' == 'Poste'">
     <Compile Remove="Trinite\Etats.Claude.cs;Trinite\Etats.Codex.cs;Trinite\Etats.CodexNonLus.cs;Trinite\Etats.Antigravity.cs;Trinite\QuotaAntigravity.cs" />
-    <Compile Remove="Trinite\Rendu.Personnages.cs;Trinite\ImageIa.cs;Trinite\Js.cs;Trinite\Cdp.cs;Trinite\EtatsEnDirect.cs" />
+    <Compile Remove="Trinite\Rendu.Personnages.cs;Trinite\ImageIa.cs;Trinite\Js.cs;Trinite\EtatsEnDirect.cs" />
     <Compile Remove="Trinite\Ecran.cs;Trinite\PressePapiers.cs;Actions\LiveStatesCommand.cs" />
     <Compile Remove="Trinite\NavigationAntigravity.cs" />
     <Compile Remove="Trinite\Connecteurs.cs;Trinite\ConnexionPad.cs;Trinite\Lanceurs.cs;Trinite\Rendu.Connexion.cs" />

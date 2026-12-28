@@ -104,16 +104,18 @@ try {
     $programme = Join-Path $logi 'NexusKeypadData\hook\nexuskeypad-hook.exe'
     New-Item -ItemType Directory -Force (Split-Path $programme) | Out-Null
     Set-Content $programme 'exe'
+    # Deux fois de suite : relancé tel quel, le retrait ne trouvait plus le paquet, supprimait le programme et se disait réussi.
     $env:NEXUS_KEYPAD_LIVE = 'failed'
-    $sortie = & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $racine 'get.ps1') -Remove 2>&1
-    $codeRefus = $LASTEXITCODE
+    foreach ($passage in 1, 2) {
+        $sortie = & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $racine 'get.ps1') -Remove 2>&1
+        $codeRefus = $LASTEXITCODE
+        if ($codeRefus -ne 1 -or -not (Test-Path $programme) -or ($sortie -match 'NexusKeypad removed\.')) { throw "retrait $passage après une déconnexion refusée : code $codeRefus`n$($sortie -join "`n")" }
+    }
     Remove-Item Env:NEXUS_KEYPAD_LIVE
-    if ($codeRefus -ne 1 -or -not (Test-Path $programme) -or ($sortie -match 'NexusKeypad removed\.')) { throw "retrait après une déconnexion refusée : code $codeRefus`n$($sortie -join "`n")" }
-    $null = Lancer @('-Keys', 'no')
     $null = Lancer @('-Remove')
     if (Test-Path $programme) { throw 'retrait réussi : le programme des hooks est resté' }
 } finally {
-    Remove-Item Env:NEXUS_KEYPAD_LOGI, Env:NEXUS_KEYPAD_SOURCE, Env:NEXUS_PACK -ErrorAction SilentlyContinue
+    Remove-Item Env:NEXUS_KEYPAD_LOGI, Env:NEXUS_KEYPAD_SOURCE, Env:NEXUS_KEYPAD_LIVE, Env:NEXUS_PACK -ErrorAction SilentlyContinue
     Remove-Item $Travail -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host 'get.ps1 : installation, touches et retrait tiennent.'

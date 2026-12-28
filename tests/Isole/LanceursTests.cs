@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Loupedeck.TrinitePlugin;
@@ -67,8 +68,33 @@ public sealed class LanceursTests
         var frais = TimeSpan.FromSeconds(4);
         Vrai(Lanceurs.EtatAntigravity(true, frais).Etat == EtatLancement.Pret, "fenêtre ouverte et sidecar qui publie : relié");
         Vrai(Lanceurs.EtatAntigravity(false, frais).Etat == EtatLancement.Masquee, "fenêtre fermée dans la zone de notification : rouvrir sans relance");
+        Vrai(Lanceurs.EtatAntigravity(false, TimeSpan.MaxValue).Etat == EtatLancement.Masquee, "fenêtre fermée et sidecar muet : sa tête la rouvre quand même");
         Vrai(Lanceurs.EtatAntigravity(true, TimeSpan.MaxValue).Etat == EtatLancement.Erreur, "aucune publication : liaison inconnue, appli utilisable");
         Vrai(Lanceurs.EtatAntigravity(true, Lanceurs.FraicheurAgy + TimeSpan.FromSeconds(1)).Etat == EtatLancement.Erreur, "publication ancienne : sidecar arrêté");
+    }
+
+    [Fact]
+    public void Executable_d_Antigravity_cherche_une_seule_fois_tant_qu_il_reste_valide()
+    {
+        String? connu = null;
+        var recherches = 0;
+        var installe = "a.exe";
+        String? Lire() => Lanceurs.Retenir(ref connu, exe => exe is not null && exe == installe, () => { recherches++; return installe; });
+        Vrai(Lire() == "a.exe" && Lire() == "a.exe" && recherches == 1, "trouvé : plus cherché toutes les 5 s");
+        installe = "b.exe";
+        Vrai(Lire() == "b.exe" && recherches == 2, "déplacé : cherché de nouveau");
+        installe = null;
+        Vrai(Lire() is null && Lire() is null && recherches == 4, "absent : une installation est vue au relevé suivant");
+    }
+
+    [Fact]
+    public void La_dictee_ne_compte_que_l_appli_elle_meme()
+    {
+        // Claude Code in a terminal, or an Antigravity Node helper, with the app closed: counted by its name alone, it passed
+        // for an app that does not answer, and every dictation was refused, Win+H included.
+        var racine = typeof(LanceursTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "NexusKeypad.Repository").Value!;
+        var gestes = File.ReadAllText(Path.Combine(racine, "plugin", "src", "Trinite", "Gestes.cs"));
+        Vrai(!gestes.Contains("GetProcessesByName(Observateur.Processus", StringComparison.Ordinal), "une IA ouverte se lit par Lanceurs.Ouverte");
     }
 
     [Fact]

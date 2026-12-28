@@ -508,6 +508,14 @@ namespace Loupedeck.TrinitePlugin
                     }
                     if (recu["pending"]?.GetValue<Boolean>() == true) { return new(EtatConnexion.Reparer, "L’installation officielle du connecteur Claude reste à terminer."); }
                     if (recu["active"]?.GetValue<Boolean>() != true) { return new(EtatConnexion.Activer, "Activer NexusKeypad pour cette IA."); }
+                    // Coupé dans l'appli elle-même : lu avant la version, sinon la mise à jour du pad (get.ps1) le rallumait. Une
+                    // identité absente, ou remplacée par une autre copie active, reste à adopter.
+                    if (recu["identity"]?.GetValue<String>() is { } coupee
+                        && Relire(Reglages(agent), () => Choix(agent, coupee), choix => choix is null) == false
+                        && (agent != 1 || CodexDoublons(LireTexte(Reglages(1)), coupee).Length == 0))
+                    {
+                        return new(EtatConnexion.Activer, "NexusKeypad est désactivé dans cette IA.");
+                    }
                     if (recu["version"]?.GetValue<String>() != Version) { return new(EtatConnexion.Reparer, "Le connecteur doit être mis à jour."); }
                     if (recu["files"] is not JsonObject fichiers || fichiers.Count < 2) { return new(EtatConnexion.Reparer, "Installation incomplète."); }
                     var runtimeCommun = File.Exists(RecuCommun);

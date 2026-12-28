@@ -186,6 +186,7 @@ namespace Loupedeck.TrinitePlugin
 #endif
 #if !POSTE
         private String _resumeJournal = ""; // dernier résumé écrit au journal (états, tranches de quota)
+        private DateTime _codexOuverteLe; // heure (UTC) de la dernière conversation que le pad a ouverte dans Codex
 #endif
         private Int32 _animationOccupee;
         private Pilote? _pilote;
@@ -402,9 +403,6 @@ namespace Loupedeck.TrinitePlugin
 #endif
         }
 
-        // Pad au repos (mise à jour de l'édition complète) : aucun appui depuis 60 s et aucun geste en file.
-        public Boolean Repos => this._gestes.Count == 0 && this._horloge.Elapsed.TotalSeconds - this._appuis.Max() > 60;
-
         // Une scène neuve à chaque appel (instantané du moment), d'où une méthode et non une propriété. Photo toujours la
         // plus récente (sans attendre la lecture suivante).
         public Scene Scene() => new()
@@ -531,6 +529,7 @@ namespace Loupedeck.TrinitePlugin
                                 {
                                     this._observateur.MarquerVu(c.Agent, c.Id); // ouverte et devant : vue
                                     this._ouverte[touche] = c.Id;
+                                    if (touche == 1) { this._codexOuverteLe = DateTime.UtcNow; }
                                     this.Descendre(touche, appui);
                                 }
                                 else
@@ -1007,7 +1006,15 @@ namespace Loupedeck.TrinitePlugin
             var ici = Array.FindIndex(liste, x => Montree(x) && x.Id == this._ouverte[agent]);
             ici = ici >= 0 ? ici : Array.FindIndex(liste, Montree);
             PluginLog.Info($"tête {agent + 1} : {liste.Length} conversation(s), devant={devant}, affichée={AfficheeAuJournal(agent, affichee)} (rang {ici})");
-            if (instantane.Premiere(agent) is { Alerte: true } alerte && (ici < 0 || liste[ici] != alerte))
+            return Choisir(liste, devant, ici, agent == 1 ? this._codexOuverteLe : null);
+        }
+
+        // ici : rang de la conversation affichée, -1 si inconnue. supposeeDepuis : pour Codex, ce rang n'est que la dernière
+        // ouverture du pad, à cette heure ; l'utilisateur a pu changer de conversation dans Codex. Une alerte née après
+        // s'ouvre donc quand même ; plus ancienne, elle est tenue pour affichée, sinon une autorisation bloquerait le tour.
+        internal static Conversation? Choisir(Conversation[] liste, Boolean devant, Int32 ici, DateTime? supposeeDepuis)
+        {
+            if (liste.FirstOrDefault() is { Alerte: true } alerte && (ici < 0 || liste[ici] != alerte || alerte.Depuis > supposeeDepuis))
             {
                 return alerte;
             }

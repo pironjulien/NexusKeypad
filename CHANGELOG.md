@@ -20,6 +20,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Turning the plugin off or reloading it in Options+ no longer leaves Windows calling code that is gone, which could stop Logi's plugin service.
 - Removing an old installation that fails midway no longer leaves Claude's settings naming a deleted folder.
 - A Claude or Codex file locked for an instant is read again at the next turn: its conversation could stay hidden until the app wrote the file again.
+- The dictation key works again when an AI app is closed but another program of the same name runs, such as Claude Code in a terminal: it refused every dictation, the Windows one included.
+- Antigravity's key, and the capture and photo keys aimed at it, bring its window back from the notification area even when its connector has stopped answering.
+- Codex's blinking key opens the chat that calls you even when it is the last one the keypad opened and you have moved to another chat in Codex since.
+- An update no longer turns NexusKeypad back on in an AI app where you had turned it off in that app's own settings.
+- Running the uninstaller again after an AI app could not be disconnected tries to disconnect it again, instead of deleting the program that app still calls and announcing a success.
+- While Antigravity is closed, the keypad no longer searches the Start menu for it every 5 seconds.
 
 ### Removed
 - Unused code: closing and reopening an AI app from the keypad, and the former "Live states" question, both out of reach since 1.12.0.

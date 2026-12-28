@@ -10,8 +10,6 @@ namespace Loupedeck.TrinitePlugin
     // Ce que font les touches : ouvrir une IA ou sa conversation qui clignote, et agir dans l'appli au premier plan.
     public static class Gestes
     {
-        private static readonly String Local = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "";
-
 #if !POSTE
         // Dernière conversation de Claude ouverte par le pad : Claude change de vue pendant ~2 s ; un geste dans son champ
         // pendant ce temps (Dictée, Photo, Capture juste après la tête) se perdait. Il attend la fin du changement.
@@ -506,10 +504,11 @@ namespace Loupedeck.TrinitePlugin
         {
             // Un micro déjà ouvert doit toujours pouvoir être arrêté par ce geste explicite, même si le connecteur
             // a été désactivé entre-temps. Seul le démarrage d'une nouvelle dictée respecte ensuite sa désactivation.
-            Boolean Lancee(Int32 agent) => Process.GetProcessesByName(Observateur.Processus[agent]).Length > 0;
+            // Seule compte l'appli elle-même : Claude Code dans un terminal ou un auxiliaire d'Antigravity, comptés comme une appli
+            // muette, faisaient refuser toute dictée.
             // Dictée de Codex lancée par sa touche globale : la même touche l'arrête, où que soit l'utilisateur.
             var touches = DicteeCodexLancee && Connecteurs.CleDicteeCodex() is { } cle ? Accelerateur(cle) : null;
-            var arret = ArretDicteeCodex(DicteeCodexLancee, Lancee(1), DateTime.UtcNow - _dicteeCodexDepuis, touches is not null);
+            var arret = ArretDicteeCodex(DicteeCodexLancee, Lanceurs.Ouverte(1), DateTime.UtcNow - _dicteeCodexDepuis, touches is not null);
             if (arret == true)
             {
                 Touches(touches!);
@@ -519,7 +518,7 @@ namespace Loupedeck.TrinitePlugin
 
             DicteeCodexLancee = arret is null;
             var inconnue = arret is null;
-            if (Lancee(2))
+            if (Lanceurs.Ouverte(2))
             {
                 if (Uia.Cliquer(Observateur.Processus[2], Js.Arrets))
                 {
@@ -528,7 +527,7 @@ namespace Loupedeck.TrinitePlugin
                 inconnue |= DicteeObservee(2) != false;
             }
 
-            if (Lancee(0))
+            if (Lanceurs.Ouverte(0))
             {
                 if (Uia.ArreterDicteeClaude())
                 {

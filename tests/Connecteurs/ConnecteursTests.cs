@@ -599,6 +599,42 @@ public sealed class ConnecteursTests
         Vrai(agyReactive.Etat == EtatConnexion.Pret, "AGY explicit reactivate");
         Vrai(agyReactive.PrepareLe > avantBasculeExterne, "external off switch invalidates earlier setup interval");
 
+        // The same switch at an update of the pad: an older receipt reads as turned off, never as a repair that turns it on again.
+        for (var agent = 0; agent < 3; agent++)
+        {
+            var reglages = agent switch { 0 => Path.Combine(maison, ".claude", "settings.json"), 1 => Path.Combine(maison, ".codex", "config.toml"), _ => agyConfig };
+            var (reglagesAvant, recuActuel) = (File.ReadAllText(reglages), File.ReadAllText(Recu(agent)));
+            var perime = JsonNode.Parse(recuActuel);
+            perime["version"] = "0.0.1";
+            File.WriteAllText(Recu(agent), perime.ToJsonString());
+            Vrai(Connecteurs.LireConfiguration(agent).Etat == EtatConnexion.Reparer, "older connector still on: to update " + agent);
+            var identite = perime["identity"].GetValue<String>();
+            void Couper(Boolean? actif)
+            {
+                if (agent == 1)
+                {
+                    var coupe = Connecteurs.ActiverToml(reglagesAvant, identite, false);
+                    File.WriteAllText(reglages, actif is null ? coupe.Replace(identite, "absent@personal", StringComparison.Ordinal) : coupe);
+                    return;
+                }
+                var json = JsonNode.Parse(reglagesAvant);
+                var (parent, cle) = agent == 0 ? (json["enabledPlugins"].AsObject(), identite) : (json["plugins"]["nexus-keypad"].AsObject(), "enabled");
+                if (actif is null) { parent.Remove(cle); } else { parent[cle] = false; }
+                File.WriteAllText(reglages, json.ToJsonString());
+            }
+            Couper(false);
+            Vrai(Connecteurs.LireConfiguration(agent).Etat == EtatConnexion.Activer, "older connector turned off in the app stays off " + agent);
+            if (agent == 1)
+            {
+                File.WriteAllText(reglages, Connecteurs.ActiverToml(File.ReadAllText(reglages), EtatsEnDirect.PluginClaudePublic, true));
+                Vrai(Connecteurs.LireConfiguration(1).Etat == EtatConnexion.Reparer, "another active Codex copy is still adopted");
+            }
+            Couper(null);
+            Vrai(Connecteurs.LireConfiguration(agent).Etat == EtatConnexion.Reparer, "no written choice: still to adopt " + agent);
+            File.WriteAllText(reglages, reglagesAvant);
+            File.WriteAllText(Recu(agent), recuActuel);
+        }
+
         // Hooks belong to the plugin, and enabling twice never recreates a global registration.
         Connecteurs.Activer(2);
         var agyHooks = JsonNode.Parse(File.ReadAllText(Path.Combine(maison, ".gemini", "config", "hooks.json")));

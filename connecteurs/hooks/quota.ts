@@ -1,4 +1,4 @@
-import type { EngineInterface, Register, SessionMeasureInput } from 'claude-code'
+import type { EngineInterface, SessionMeasureInput } from 'claude-code'
 
 // Claude's exact usage for the NexusKeypad pad: the 5-hour and weekly windows, as the app measures them, written to
 // ~/.nexus/trinite/quota-claude.json on every change. No network, no interface: that file is the only write. The
@@ -33,7 +33,7 @@ async function write($: EngineInterface, windows: Window[] | undefined): Promise
 }
 
 // Exported for register.tsx: the app refuses the whole module when on('session.start') is registered twice without a
-// filter, so its single start handler calls quotaAtStart instead of registering this one.
+// filter, so its single start handler calls quotaAtStart.
 // Never throws: a usage that cannot be read or written must not break the session's own start or measure (the
 // .catch() on write() alone left a failing $.session.usage() to reject the whole session.start handler).
 export async function quotaAtStart($: EngineInterface): Promise<void> {
@@ -50,17 +50,4 @@ export async function quotaMeasure($: EngineInterface, e: SessionMeasureInput): 
   } catch {
     // no measure this time
   }
-}
-
-export const register: Register = on => {
-  on('session.start', async ($, e, next) => {
-    const done = await next(e)
-    await quotaAtStart($)
-    return done
-  })
-
-  on('session.measure', async ($, e, next) => {
-    await quotaMeasure($, e)
-    return next(e)
-  })
 }

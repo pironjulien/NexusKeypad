@@ -479,7 +479,10 @@ function Install-NexusKeypad {
 }
 
 function Remove-NexusKeypad {
+    $data = if ($Sandbox) { Join-Path $Logi 'NexusKeypadData' } else { Join-Path $env:LOCALAPPDATA 'NexusKeypad' }
     $hook = Join-Path $Target 'bin\nexuskeypad-hook.exe'
+    # Removed again after a refused disconnection: the package is gone, the helper kept for the AI apps disconnects them.
+    if (-not (Test-Path -LiteralPath $hook)) { $hook = Join-Path $data 'hook\nexuskeypad-hook.exe' }
     if (Test-Path -LiteralPath $hook) {
         if ($Sandbox) {
             # The real Claude and Antigravity settings are not the test's; NEXUS_KEYPAD_LIVE=failed plays a refusal.
@@ -496,10 +499,9 @@ function Remove-NexusKeypad {
     } else {
         $Results['Plugin'] = 'absent'
     }
-    $data = if ($Sandbox) { Join-Path $Logi 'NexusKeypadData' } else { Join-Path $env:LOCALAPPDATA 'NexusKeypad' }
     if ($Results['Live states'] -eq 'failed') {
         # The AI apps still call the helper: it stays, so they keep working, and the failure is not reported as done.
-        Say "NexusKeypad's plugin and keys are removed, but an AI app could not be disconnected (see above): its settings still name the helper, kept in $data\hook. Close that app, or repair its settings file, then install and remove again." Yellow
+        Say "NexusKeypad's plugin and keys are removed, but an AI app could not be disconnected (see above): its settings still name the helper, kept in $data\hook. Close that app, or repair its settings file, then remove again." Yellow
         return 1
     }
     foreach ($item in 'hook', 'claude-marketplace', 'etats-en-direct.json') {
