@@ -469,8 +469,9 @@ namespace Loupedeck.TrinitePlugin
                     var noteEtat = h.GetProperty("state").GetString();
                     // Une demande attend tant que le modèle n'a pas continué : un compte de jetons ou la fin d'un autre outil
                     // écrits après elle ne l'éteignent pas (29/12/2026).
-                    var depassee = noteEtat is "perm" or "wait" ? Demande(h, noteEtat, quand) < this._derniereEtape : quand < this._dernierEvenement;
-                    if (depassee || quand > maintenant) { return journal; }
+                    var enAttente = noteEtat is "perm" or "wait";
+                    if (enAttente) { quand = Demande(h, noteEtat!, quand); }
+                    if (quand < (enAttente ? this._derniereEtape : this._dernierEvenement) || quand > maintenant) { return journal; }
                     var evenement = h.GetProperty("event").GetString();
                     if (evenement is not ("UserPromptSubmit" or "PreToolUse" or "PostToolUse" or "PermissionRequest"
                         or "SubagentStart" or "SubagentStop" or "Stop" or "Interrupt" or "SessionStart" or "SessionEnd"))

@@ -394,6 +394,7 @@ namespace Loupedeck.TrinitePlugin
                 }
             });
 #endif
+            Observateur.SuivreEcran();
             this._lecture = new Timer(_ => this.Lire(), null, 0, 1000);
             this._animation = new Timer(_ => this.Animer(), null, 500, AnimationMs);
 #if !POSTE

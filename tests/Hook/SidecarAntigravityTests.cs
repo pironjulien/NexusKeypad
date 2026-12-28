@@ -106,18 +106,19 @@ public sealed class SidecarAntigravityTests : IDisposable
 
     // 22/12 : le serveur d'Antigravity disparu sans l'arrêter, le sidecar rappelait toutes les 3 s une adresse morte.
     [Theory]
-    [InlineData(System.Net.Sockets.SocketError.ConnectionRefused, 21)] // 1 min de refus, un tour toutes les 3 s
-    [InlineData(System.Net.Sockets.SocketError.TimedOut, 100)]
-    public void Sidecar_arrete_quand_son_serveur_a_disparu(System.Net.Sockets.SocketError erreur, Int32 tours)
+    [InlineData(System.Net.Sockets.SocketError.ConnectionRefused, 21, 1)] // 1 min de refus, un tour toutes les 3 s ; 1 : relancé aussi par le plugin du Marketplace
+    [InlineData(System.Net.Sockets.SocketError.TimedOut, 100, 0)]
+    public void Sidecar_arrete_quand_son_serveur_a_disparu(System.Net.Sockets.SocketError erreur, Int32 tours, Int32 code)
     {
         var (t, appels) = (Maintenant, 0);
-        SidecarAntigravity.Boucle(this._racine, (_, methode, _) =>
+        var rendu = SidecarAntigravity.Boucle(this._racine, (_, methode, _) =>
             {
                 appels += methode == "ListConversations" ? 1 : 0;
                 throw new HttpRequestException("échec", new System.Net.Sockets.SocketException((Int32)erreur));
             },
             _ => t = t.AddSeconds(3), () => t, CancellationToken.None, tours: 100);
         Assert.Equal(tours, appels);
+        Assert.Equal(code, rendu);
     }
 
     [Fact]
@@ -152,9 +153,10 @@ public sealed class SidecarAntigravityTests : IDisposable
             Assert.True(remplace());
 
             var appels = 0;
-            SidecarAntigravity.Boucle(this._racine, (_, _, _) => { appels++; return []; }, _ => { }, () => Maintenant, CancellationToken.None,
+            var rendu = SidecarAntigravity.Boucle(this._racine, (_, _, _) => { appels++; return []; }, _ => { }, () => Maintenant, CancellationToken.None,
                 tours: 3, remplace: remplace);
             Assert.Equal(0, appels);
+            Assert.Equal(1, rendu); // un échec : le plugin du Marketplace ne le relance qu'ainsi
         }
         finally
         {

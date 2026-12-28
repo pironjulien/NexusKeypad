@@ -59,8 +59,7 @@ public static class SidecarAntigravity
             return JsonNode.Parse(flux) as JsonObject;
         }
 
-        Boucle(racine, Appeler, Thread.Sleep, () => DateTime.UtcNow, CancellationToken.None, remplace: Remplace(Environment.ProcessPath));
-        return 0;
+        return Boucle(racine, Appeler, Thread.Sleep, () => DateTime.UtcNow, CancellationToken.None, remplace: Remplace(Environment.ProcessPath));
     }
 
     // Vrai quand une mise à jour du pad a mis un nouveau programme à la place de celui qui tourne (l'ancien, renommé à
@@ -84,8 +83,9 @@ public static class SidecarAntigravity
     // Boucle sans fin (Antigravity arrête son sidecar) ; injectable pour les tests. Chaque échec est noté une fois par
     // cause, puis à son rétablissement. S'arrête si son programme a été remplacé, ou si le serveur qui l'a lancé a disparu
     // sans l'arrêter : son adresse est figée au lancement, il l'appelait sans fin (22/12, 34 min). Antigravity, s'il vit
-    // encore, en relance un avec la nouvelle adresse.
-    public static void Boucle(string racine, Func<string, string, JsonObject, JsonObject?> appeler, Action<TimeSpan> pause,
+    // encore, en relance un avec la nouvelle adresse. Rend alors 1 : le plugin du Marketplace n'est relancé qu'après un échec
+    // (restart_policy on-failure).
+    public static int Boucle(string racine, Func<string, string, JsonObject, JsonObject?> appeler, Action<TimeSpan> pause,
         Func<DateTime> maintenant, CancellationToken arret, int? tours = null, Func<bool>? remplace = null)
     {
         var dossier = Dossier(racine);
@@ -114,7 +114,7 @@ public static class SidecarAntigravity
             if (remplace?.Invoke() == true)
             {
                 Loupedeck.TrinitePlugin.JournalHook.Ecrire("INFO", "sidecar : programme mis à jour, relancé par Antigravity");
-                return;
+                return 1;
             }
 
             erreurConversations = Essayer("conversations", erreurConversations, () =>
@@ -146,11 +146,13 @@ public static class SidecarAntigravity
             if (maintenant() - refusDepuis >= ServeurPerdu)
             {
                 Loupedeck.TrinitePlugin.JournalHook.Ecrire("INFO", "sidecar : serveur d'Antigravity disparu, arrêt");
-                return;
+                return 1;
             }
 
             pause(Tour);
         }
+
+        return 0;
     }
 
     private static string? Essayer(string quoi, string? avant, Action action)

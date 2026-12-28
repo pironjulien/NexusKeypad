@@ -186,7 +186,9 @@ public sealed class JournalCodexTests
         // The hook keeps a refused request as "perm" and a later tool dates its file again: the request's own time counts.
         static String Redate(String heureHook) => HookCodex("perm", "PreToolUse", heure: heureHook)[..^1] + ",\"tools\":{\"exec-a\":{\"state\":\"perm\",\"at\":"
             + (DateTimeOffset.Parse("2026-10-27T20:50:00Z", System.Globalization.CultureInfo.InvariantCulture).ToUnixTimeMilliseconds() / 1000.0).ToString(System.Globalization.CultureInfo.InvariantCulture) + "}}}";
-        Vrai(Fusion(attente, Redate("20:50:03.000")) == Etat.Autorisation, "autre outil lancé pendant l'attente → l'accord reste");
+        var (etat, depuis) = Observateur.EtatJournalCodexAvecHook(attente, false, InstantJournal, Redate("20:50:03.000"));
+        Vrai(etat == Etat.Autorisation, "autre outil lancé pendant l'attente → l'accord reste");
+        Vrai(depuis == new DateTime(2026, 10, 27, 20, 50, 0, DateTimeKind.Utc), "à l'heure de sa demande : ni question déjà vue rallumée, ni accord déjà ouvert pris pour un nouveau");
         Vrai(Fusion([.. attente, Appel("20:50:05.000", "call_c")], Redate("20:50:06.000")) == Etat.Travaille, "accord refusé puis nouvel outil → ne revient pas");
     }
 

@@ -340,8 +340,11 @@ public sealed class EtatsTests
     [Fact]
     public void Abonnement_a_l_ecran_retire_a_l_arret()
     {
+        Observateur.SuivreEcran();
         Vrai(Observateur.ArreterEcran(), "abonnement rendu à Windows");
         Vrai(!Observateur.ArreterEcran(), "une seule fois");
+        Observateur.SuivreEcran(); // plugin loaded again in the same service: the screen must not stay unknown
+        Vrai(Observateur.ArreterEcran(), "réabonné au rechargement");
     }
 
     [Fact]

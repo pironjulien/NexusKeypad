@@ -33,6 +33,9 @@ namespace Loupedeck.TrinitePlugin
         // Logi était relancé en boucle, toutes les 22 s (27/11).
         public Boolean EcranConnu { get; private set; }
 
+        // Au démarrage du moteur, pas à la première lecture : un plugin arrêté puis rechargé dans le même service se réabonne.
+        internal static void SuivreEcran() => EtatAffichage.Demarrer();
+
         // À l'arrêt du plugin : Windows ne doit plus appeler un code que Logi peut décharger.
         internal static Boolean ArreterEcran() => EtatAffichage.Arreter();
 
@@ -204,12 +207,18 @@ namespace Loupedeck.TrinitePlugin
             // -1 tant que Windows n'a rien annoncé.
             public static Int32 Etat => _etat;
 
-            static EtatAffichage()
+            public static void Demarrer()
             {
+                if (_abonnement != IntPtr.Zero)
+                {
+                    return;
+                }
+
                 try
                 {
                     var abonnement = new DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS { Callback = Rappel };
-                    var erreur = PowerSettingRegisterNotification(ref Affichage, DEVICE_NOTIFY_CALLBACK, ref abonnement, out _abonnement);
+                    var reglage = Affichage;
+                    var erreur = PowerSettingRegisterNotification(ref reglage, DEVICE_NOTIFY_CALLBACK, ref abonnement, out _abonnement);
                     if (erreur != 0)
                     {
                         PluginLog.Warning($"état de l'écran : abonnement refusé ({erreur}), deviné par l'inactivité");
