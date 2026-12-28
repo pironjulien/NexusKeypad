@@ -198,6 +198,47 @@ public sealed class EtatsTests
     }
 
     [Fact]
+    public void Non_lus_de_Codex_lus_dans_sa_base_plutot_que_dans_l_ancien_fichier()
+    {
+        // Codex moved its settings from .codex-global-state.json to .codex-global-state.sqlite and left the old file behind.
+        var dossier = Directory.CreateTempSubdirectory("nexuskeypad-nonlus-").FullName;
+        try
+        {
+            static String Etat(String id) => """{"version":1,"unreadByIdentity":{"a":{"local:x":["ID"]}}}""".Replace("ID", id);
+            Vrai(Observateur.LireNonLusCodex(dossier) is null, "ni base ni fichier : rien de déduit");
+            File.WriteAllText(Path.Combine(dossier, ".codex-global-state.json"), "{\"electron-thread-read-state-v1\":" + Etat("ancien") + "}");
+            Vrai(Observateur.LireNonLusCodex(dossier)!.SetEquals(["ancien"]), "sans base : l'ancien fichier");
+
+            var bdd = Path.Combine(dossier, ".codex-global-state.sqlite");
+            BaseSqlite.Executer(bdd, "CREATE TABLE settings (scope TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (scope, key)) WITHOUT ROWID");
+            Vrai(Observateur.LireNonLusCodex(dossier) is null, "base sans ce réglage : rien de déduit, jamais l'ancien fichier");
+            BaseSqlite.Executer(bdd, $"INSERT INTO settings VALUES ('global','electron-thread-read-state-v1','{Etat("nouveau")}')");
+            Vrai(Observateur.LireNonLusCodex(dossier)!.SetEquals(["nouveau"]), "la base fait foi");
+            BaseSqlite.Executer(bdd, "UPDATE settings SET value='{\"version\":1,\"unreadByIdentity\":{}}'");
+            Vrai(Observateur.LireNonLusCodex(dossier)!.Count == 0, "changement vu aussitôt");
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Fin_sous_les_yeux_dans_Codex_est_vue()
+    {
+        var maintenant = DateTime.UtcNow;
+        var fin = maintenant.AddSeconds(-10);
+        HashSet<String> aucun = [], elle = ["c"];
+        Vrai(Observateur.LuDansCodex(true, aucun, "c", Etat.Fini, fin, maintenant), "Codex devant, pas non lue → vue");
+        Vrai(Observateur.LuDansCodex(true, aucun, "c", Etat.Attend, fin, maintenant), "une question aussi");
+        Vrai(!Observateur.LuDansCodex(true, elle, "c", Etat.Fini, fin, maintenant), "non lue dans Codex → l'alerte reste");
+        Vrai(!Observateur.LuDansCodex(false, aucun, "c", Etat.Fini, fin, maintenant), "Codex pas devant ou écran éteint → l'alerte reste");
+        Vrai(!Observateur.LuDansCodex(true, null, "c", Etat.Fini, fin, maintenant), "non-lus inconnus → rien de déduit");
+        Vrai(!Observateur.LuDansCodex(true, aucun, "c", Etat.Fini, maintenant.AddSeconds(-1), maintenant), "fin trop fraîche : Codex n'a pas encore noté");
+        Vrai(!Observateur.LuDansCodex(true, aucun, "c", Etat.Autorisation, fin, maintenant), "un accord attend sa réponse, pas un regard");
+    }
+
+    [Fact]
     public void Arret_par_echap_repasse_au_repos()
     {
         // Escape sends no hook; the app still moves lastTurnEdgeAt when the turn stops.

@@ -67,72 +67,6 @@ namespace Loupedeck.TrinitePlugin
             return vues;
         }
 
-        // Non-lus de l'appli Codex (.codex-global-state.json, electron-thread-read-state-v1.unreadByIdentity) : une
-        // conversation qui en sort a été lue dans Codex, même sans son port ; seul ce passage compte (une conversation
-        // jamais marquée non lue garde l'alerte du pad, comme avant). Format absent ou changé : rien n'est déduit.
-        private HashSet<String>? _nonLusCodex;
-        private DateTime _nonLusCodexEcrit = DateTime.MinValue;
-
-        private void SuivreNonLusCodex()
-        {
-            var fichier = Path.Combine(DossierCodex, ".codex-global-state.json");
-            try
-            {
-                var ecrit = File.Exists(fichier) ? File.GetLastWriteTimeUtc(fichier) : DateTime.MinValue;
-                if (ecrit == this._nonLusCodexEcrit)
-                {
-                    return;
-                }
-
-                this._nonLusCodexEcrit = ecrit;
-                var nonLus = ecrit == DateTime.MinValue ? null : NonLusCodex(Connecteurs.LireTexte(fichier));
-                if (this._nonLusCodex is { } anciens && nonLus is not null)
-                {
-                    foreach (var id in anciens.Where(i => !nonLus.Contains(i)))
-                    {
-                        this.MarquerVu(1, id);
-                    }
-
-                    // « Marquer comme non lu » (Ctrl+Shift+U) : la fin déjà vue se rallume sur le pad.
-                    foreach (var id in nonLus.Where(i => !anciens.Contains(i)))
-                    {
-                        this._vuesChangees |= this._vues.TryRemove($"1:{id}", out _);
-                    }
-                }
-
-                this._nonLusCodex = nonLus;
-            }
-            catch (Exception)
-            {
-                // fichier en cours d'écriture : relu au prochain changement
-                this._nonLusCodexEcrit = DateTime.MinValue;
-            }
-        }
-
-        internal static HashSet<String>? NonLusCodex(String json)
-        {
-            using var doc = JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("electron-thread-read-state-v1", out var etat) || etat.ValueKind != JsonValueKind.Object
-                || !etat.TryGetProperty("unreadByIdentity", out var parIdentite) || parIdentite.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            var ids = new HashSet<String>(StringComparer.Ordinal);
-            foreach (var identite in parIdentite.EnumerateObject().Where(i => i.Value.ValueKind == JsonValueKind.Object))
-            {
-                foreach (var hote in identite.Value.EnumerateObject().Where(h => h.Value.ValueKind == JsonValueKind.Array))
-                {
-                    foreach (var id in hote.Value.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() : null).OfType<String>())
-                    {
-                        ids.Add(id);
-                    }
-                }
-            }
-
-            return ids;
-        }
-
         private void GarderVues()
         {
             if (!this._vuesChangees || DateTime.UtcNow - this._vuesGardees < TimeSpan.FromSeconds(5))
@@ -295,6 +229,7 @@ namespace Loupedeck.TrinitePlugin
             var selAgy = this._selectionAgy;
             // Écran éteint, personne ne regarde : la conversation laissée devant doit encore pouvoir appeler (22/12).
             var eteint = this.EcranEteint();
+            this._codexRegarde = !eteint && premier == Processus[1];
             if (!eteint && premier == Processus[2] && selAgy is not null)
             {
                 this.MarquerVu(2, selAgy);

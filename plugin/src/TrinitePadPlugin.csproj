@@ -5,7 +5,7 @@
          which ships its own .NET 10 runtime (C:\Program Files\Logi\LogiPluginService, coreclr 10.0). Built for .NET 11
          it would not load and the keypad would go dark. Checked by tests/Connecteurs (Le_plugin_Logi_reste_en_net10). -->
     <TargetFramework>net10.0</TargetFramework>
-    <Version>1.12.6</Version>
+    <Version>1.12.7</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -76,7 +76,7 @@
   <!-- PC Dashboard ne compile que ce qui sert au poste : rien qui lise les applis d'IA (audit du 26/10 : un relecteur qui
        décompile ne doit voir que la fonction déclarée). -->
   <ItemGroup Condition="'$(Edition)' == 'Poste'">
-    <Compile Remove="Trinite\Etats.Claude.cs;Trinite\Etats.Codex.cs;Trinite\Etats.Antigravity.cs;Trinite\QuotaAntigravity.cs" />
+    <Compile Remove="Trinite\Etats.Claude.cs;Trinite\Etats.Codex.cs;Trinite\Etats.CodexNonLus.cs;Trinite\Etats.Antigravity.cs;Trinite\QuotaAntigravity.cs" />
     <Compile Remove="Trinite\Rendu.Personnages.cs;Trinite\ImageIa.cs;Trinite\Js.cs;Trinite\Cdp.cs;Trinite\EtatsEnDirect.cs" />
     <Compile Remove="Trinite\Ecran.cs;Trinite\PressePapiers.cs;Actions\LiveStatesCommand.cs" />
     <Compile Remove="Trinite\NavigationAntigravity.cs" />

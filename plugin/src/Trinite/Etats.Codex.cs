@@ -70,6 +70,11 @@ namespace Loupedeck.TrinitePlugin
                         continue; // un réveil du relais ne reste « actif » que 12 h après son dernier message
                     }
 
+                    if (this._nonLusCodexLus && !this.Vu(1, id, depuis) && LuDansCodex(this._codexRegarde, this._nonLusCodex, id, etat, depuis, DateTime.UtcNow))
+                    {
+                        this.MarquerVu(1, id);
+                    }
+
                     var vu = this.Vu(1, id, depuis);
                     var (sujet, source) = relais ? this.SujetEtSource(f) : (this._indexCodex.Noms.GetValueOrDefault(id) ?? "Chat Codex", -1);
                     var titre = relais ? "Relais · " + sujet : sujet;

@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.12.7] - 2026-12-28
+
+### Fixed
+- Codex's key no longer stays lit in green for an answer already read in Codex. Codex moved the list of its unread chats to a database, and the keypad was still reading the old file, frozen since. An answer that arrives in the chat you have in front of you now counts as read too, after 3 seconds; with the screen off, or Codex behind another window, it still calls you.
+
 ## [1.12.6] - 2026-12-26
 
 ### Fixed
@@ -1304,7 +1309,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.6...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.7...HEAD
+[1.12.7]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.6...v1.12.7
 [1.12.6]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.5...v1.12.6
 [1.12.5]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.4...v1.12.5
 [1.12.4]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.3...v1.12.4
