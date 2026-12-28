@@ -168,7 +168,8 @@ one or the other. The [reduced editions](#other-editions) are the same code, spl
   (`--app=<url>`), otherwise the default browser.
 - **A second press closes** the window the key opened (Gmail, Calendar, Messages, website, Task Manager, Codex quota),
   except when it fell back to your default browser (that window is not recognised and stays open).
-- **Unread counts**: Gmail, from the title of its window or **tab** in Chrome (re-read every 3 s), otherwise from
+- **Unread counts**: Gmail, from the title of its window or **tab** in Chrome while it shows the inbox (re-read every
+  3 s; Gmail in English, French, German, Spanish, Italian, Portuguese or Dutch), otherwise from
   [NexusBrowser](https://github.com/pironjulien/NexusBrowser) when its "Gmail unread for the pad" box is ticked (works
   with Gmail closed); Messages, from its window or tab title, otherwise from the phone's pending notifications. No
   source, no badge.
@@ -398,8 +399,9 @@ its own service under that app's privacy policy. See the [Privacy Policy](PRIVAC
   Antigravity's conversation list and usage summary (its sidecar, through Antigravity's own API), the
   Windows audio, CPU and memory state; with a phone, its latest photo and its notification list over adb; the site
   key setting `~/.nexus/trinite/site.json` (and its image); the phone's Wi-Fi pairing note
-  `~/.nexus/nexus-android/wifi.json`; when the website key has no `titre`, at each press, the page addresses of Chrome
-  app windows (UI Automation), to find the window it opened (neither kept nor logged).
+  `~/.nexus/nexus-android/wifi.json`; when the website key has no `titre`, or no window title is recognised
+  for Gmail, Calendar or Messages, at each press, the page addresses of Chrome app windows (UI Automation), to find
+  the window it opened (neither kept nor logged).
 - **Written**: `~/.nexus/trinite` holds hook states, bounded captures/photos and Codex callback diagnostics. The shared
   helper, connector packages, activation receipts and quota cache live in `%LOCALAPPDATA%\NexusKeypad`. After setup
   approval, each AI has a NexusKeypad plugin with its skill and hooks: Claude's local marketplace/settings, Codex's

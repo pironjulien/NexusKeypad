@@ -35,9 +35,12 @@ namespace Loupedeck.TrinitePlugin
             // (lastKnownAccountUuid de son config.json, un dossier par compte).
             var config = Path.Combine(dossierClaude, "config.json");
             var ecritConfig = File.Exists(config) ? File.GetLastWriteTimeUtc(config) : DateTime.MinValue;
-            if (ecritConfig != this._compteClaude.Ecrit)
+            // Lecture ratée (vide) d'un fichier présent : l'ancien compte reste, relu au tour suivant. Même règle pour les fiches,
+            // leurs résumés et l'index de Codex : gardé avec la date du fichier, ce vide n'était plus relu avant sa réécriture (28/12).
+            var texteConfig = ecritConfig != this._compteClaude.Ecrit ? Debut(config, 4 << 20) : "";
+            if (ecritConfig != this._compteClaude.Ecrit && (texteConfig.Length > 0 || !File.Exists(config)))
             {
-                var nouveauCompte = CompteClaude(config);
+                var nouveauCompte = CompteClaude(texteConfig);
                 if (nouveauCompte != this._compteClaude.Compte)
                 {
                     this._quotas[0] = null;
@@ -67,13 +70,7 @@ namespace Loupedeck.TrinitePlugin
                     continue;
                 }
 
-                if (!this._cacheClaude.TryGetValue(fichier, out var cache) || cache.Ecrit != ecrit)
-                {
-                    cache = (ecrit, Debut(fichier, 6000));
-                    this._cacheClaude[fichier] = cache;
-                }
-
-                var meta = cache.Meta;
+                var meta = FicheClaude(this._cacheClaude, fichier, ecrit);
                 if (Champ(meta, "isArchived") == "true" || Champ(meta, "sessionId") is not String id)
                 {
                     continue;
@@ -120,6 +117,25 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
+        // Début de la fiche d'une session, relu quand sa date change ; ratée, sa lecture précédente sert encore et rien n'est
+        // gardé : relue au tour suivant.
+        internal static String FicheClaude(Dictionary<String, (DateTime Ecrit, String Meta)> gardees, String fichier, DateTime ecrit)
+        {
+            if (gardees.TryGetValue(fichier, out var gardee) && gardee.Ecrit == ecrit)
+            {
+                return gardee.Meta;
+            }
+
+            var lu = Debut(fichier, 6000);
+            if (lu.Length == 0)
+            {
+                return gardee.Meta ?? "";
+            }
+
+            gardees[fichier] = (ecrit, lu);
+            return lu;
+        }
+
         // Fin de tour classée par l'appli elle-même (postTurnSummary de sa fiche : « blocked » = elle attend l'utilisateur,
         // « completed » / « review_ready » = fini), seulement quand ce résumé porte sur la réponse notée par le Stop de ce
         // tour (summarizes_uuid). Absent, ancien ou d'un format inconnu : l'état des hooks reste (05/11).
@@ -134,8 +150,14 @@ namespace Loupedeck.TrinitePlugin
 
             if (!this._resumesClaude.TryGetValue(fichier, out var resume) || resume.Ecrit != ecrit)
             {
+                var fin = Fin(fichier, 96 * 1024);
+                if (fin.Length == 0)
+                {
+                    return etat; // lecture ratée : pas gardée, refaite au tour suivant
+                }
+
                 resume = (ecrit, null, null);
-                if (ResumeClaude(Fin(fichier, 96 * 1024)) is { } lu)
+                if (ResumeClaude(fin) is { } lu)
                 {
                     resume = (ecrit, lu.Categorie, lu.Uuid);
                 }
@@ -473,11 +495,11 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        private static String? CompteClaude(String config)
+        private static String? CompteClaude(String texte)
         {
             try
             {
-                using var doc = JsonDocument.Parse(Debut(config, 4 << 20));
+                using var doc = JsonDocument.Parse(texte);
                 return doc.RootElement.TryGetProperty("lastKnownAccountUuid", out var compte) ? compte.GetString() : null;
             }
             catch (Exception)

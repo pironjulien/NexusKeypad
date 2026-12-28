@@ -318,18 +318,51 @@ public sealed class EtatsTests
     }
 
     [Fact]
-    public void Etat_d_ensemble_d_une_IA_et_relance()
+    public void Une_seule_question_de_connexion_a_l_ecran()
+    {
+        // A second press while the disconnection question waits stacked an identical box.
+        var empilee = true;
+        Assert.True(ConnexionPad.UneQuestion(() => empilee = ConnexionPad.UneQuestion(() => { })));
+        Assert.False(empilee);
+        Assert.Throws<InvalidOperationException>(() => ConnexionPad.UneQuestion(() => throw new InvalidOperationException()));
+        Assert.True(ConnexionPad.UneQuestion(() => { })); // free again, even after a failure
+    }
+
+    [Fact]
+    public void Fiche_de_Claude_illisible_un_instant_relue_au_tour_suivant()
+    {
+        // Kept with the file's date, the failed reading hid the conversation until Claude wrote its file again.
+        var fichier = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(fichier, "{\"sessionId\":\"a\"}");
+            var ecrit = File.GetLastWriteTimeUtc(fichier);
+            var gardees = new Dictionary<String, (DateTime Ecrit, String Meta)>();
+            using (new FileStream(fichier, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.Equal("", Observateur.FicheClaude(gardees, fichier, ecrit));
+            }
+
+            Assert.Equal("{\"sessionId\":\"a\"}", Observateur.FicheClaude(gardees, fichier, ecrit));
+            using (new FileStream(fichier, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.Equal("{\"sessionId\":\"a\"}", Observateur.FicheClaude(gardees, fichier, ecrit.AddSeconds(1))); // the previous one still serves
+            }
+        }
+        finally
+        {
+            File.Delete(fichier);
+        }
+    }
+
+    [Fact]
+    public void Etat_d_ensemble_d_une_IA()
     {
         // App closed → closed; open without a conversation → idle.
         var instantane = Instantane();
         Vrai(instantane.EtatIA(0) == Etat.Travaille, "conversation qui travaille → travaille");
         Vrai(instantane.EtatIA(1) == Etat.Repos, "appli ouverte sans conversation → repos");
         Vrai(instantane.EtatIA(2) == Etat.Ferme, "appli fermée → fermé");
-        Vrai(ConnexionPad.RelanceOccupee(0, instantane), "relance refusée pendant un travail");
-        Vrai(!ConnexionPad.RelanceOccupee(1, instantane), "une autre IA au repos peut être relancée");
-        Vrai(ConnexionPad.RelanceOccupee(1, instantane with { DicteeIa = 1 }), "relance refusée pendant sa dictée");
-        Vrai(ConnexionPad.RelanceOccupee(0, null), "état inconnu : pas de relance");
-        Vrai(ConnexionPad.RelanceOccupee(0, instantane with { Conversations = [[C(0, Etat.Attend)], [], []] }), "relance refusée pendant une question");
     }
 
     [Fact]

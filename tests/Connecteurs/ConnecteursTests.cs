@@ -201,7 +201,7 @@ public sealed class ConnecteursTests
             Vrai(Connecteurs.Activer(0).Etat == EtatConnexion.Pret, "old private connector prepared before catalog migration");
             var recuChemin = Path.Combine(local, "NexusKeypad", "connecteurs", "etats", "claude.json");
             var recuAvant = File.ReadAllBytes(recuChemin);
-            var migration = "{\"unrelated\":42,\"enabledPlugins\":{\"nexus-keypad@nexus\":false,\"nexus-keypad@nexus-plugins\":true,\"third-party@other\":true}}\n";
+            var migration = "{\"unrelated\":\"été\",\"enabledPlugins\":{\"nexus-keypad@nexus\":false,\"nexus-keypad@nexus-plugins\":true,\"third-party@other\":true}}\n";
             File.WriteAllText(reglagesChemin, migration);
             Vrai(Connecteurs.LireConfiguration(0).Etat == EtatConnexion.EnCours, "public plugin absent from manager is pending, not the old private connector");
             Vrai(Connecteurs.Activer(0).Etat == EtatConnexion.EnCours, "enable waits for selected public plugin instead of reactivating private copy");
@@ -212,6 +212,7 @@ public sealed class ConnecteursTests
             Vrai(Connecteurs.Activer(0).Etat == EtatConnexion.EnCours, "manager entry without a completed cache still waits");
             Vrai(Connecteurs.Desactiver(0).Etat == EtatConnexion.Activer, "a pending selected plugin remains explicitly disableable without its cache");
             var desactive = JsonNode.Parse(File.ReadAllText(reglagesChemin))!;
+            Vrai(File.ReadAllText(reglagesChemin).Contains("\n  \"unrelated\": \"été\"", StringComparison.Ordinal), "the user's settings stay indented, accents readable");
             Vrai(!desactive["enabledPlugins"]![EtatsEnDirect.PluginClaudePublic]!.GetValue<Boolean>()
                 && !desactive["enabledPlugins"]![EtatsEnDirect.PluginClaude]!.GetValue<Boolean>(), "pending disable keeps the old private identity disabled");
             Vrai(Connecteurs.Activer(0).Etat == EtatConnexion.EnCours
@@ -489,7 +490,6 @@ public sealed class ConnecteursTests
                     FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
                 Vrai(Connecteurs.LireConfiguration(0).Etat == EtatConnexion.Pret, "Claude holding a file of its plugin cache open is not a broken install");
             }
-            Vrai(Connecteurs.Lire(agent, true, false).Etat == (agent == 0 ? EtatConnexion.Pret : EtatConnexion.Relancer), "port absent prevents ready " + agent);
             var anciennePreparation = VieillirPreparation(agent);
             var recuAvant = File.ReadAllBytes(Recu(agent));
             Vrai(Connecteurs.Activer(agent).PrepareLe == anciennePreparation, "identical enable preserves setup date " + agent);

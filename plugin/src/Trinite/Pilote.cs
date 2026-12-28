@@ -13,7 +13,7 @@ namespace Loupedeck.TrinitePlugin
     //   etat          → résumé de la dernière lecture (conversations, états, quotas)
     //   snapshot      → JSON versionné du même cache, sans nouvelle lecture des applis ni texte de conversation
     //   releve        → relevé du quota d'Antigravity sur sa page Settings › Models, sans attendre l'inactivité
-    //   etats-en-direct → la question de l'action « Live states » (poser ou retirer les hooks), comme un appui sur elle
+    //   etats-en-direct → rappelle où relier ou délier une IA (sa touche, ou son action dans Options+)
     public sealed class Pilote : IDisposable
     {
         public const String Nom = "nexus-trinite-pad";

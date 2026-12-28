@@ -10,7 +10,6 @@ public sealed class LanceursTests
     private static void Vrai(Boolean condition, String regle) => Assert.True(condition, regle);
 
     [Theory]
-    [InlineData(EtatLancement.Relancer)]
     [InlineData(EtatLancement.Absent)]
     [InlineData(EtatLancement.Erreur)]
     public void Aucun_lancement_si_l_application_ne_peut_pas_l_etre(EtatLancement etat)
@@ -55,16 +54,6 @@ public sealed class LanceursTests
     }
 
     [Fact]
-    public void Antigravity_reste_en_arriere_plan_apres_sa_fenetre_fermee()
-    {
-        Vrai(Lanceurs.FinirEnArrierePlan(2, 1, 0), "Antigravity sans fenêtre après sa fermeture : relance menée à bout");
-        Vrai(!Lanceurs.FinirEnArrierePlan(2, 1, 1), "fenêtre encore ouverte (confirmation, enregistrement) : jamais terminée");
-        Vrai(!Lanceurs.FinirEnArrierePlan(2, 0, 0), "appli déjà sortie : rien à terminer");
-        Vrai(!Lanceurs.FinirEnArrierePlan(0, 1, 0), "Claude : jamais terminé");
-        Vrai(!Lanceurs.FinirEnArrierePlan(1, 1, 0), "Codex : jamais terminé");
-    }
-
-    [Fact]
     public void Etat_de_Codex_par_sa_fenetre_jamais_a_relancer()
     {
         // 16/12/2026 : Codex n'est plus lancé avec un port de débogage ; ouvert, il est relié, jamais « à relancer ».
@@ -80,13 +69,6 @@ public sealed class LanceursTests
         Vrai(Lanceurs.EtatAntigravity(false, frais).Etat == EtatLancement.Masquee, "fenêtre fermée dans la zone de notification : rouvrir sans relance");
         Vrai(Lanceurs.EtatAntigravity(true, TimeSpan.MaxValue).Etat == EtatLancement.Erreur, "aucune publication : liaison inconnue, appli utilisable");
         Vrai(Lanceurs.EtatAntigravity(true, Lanceurs.FraicheurAgy + TimeSpan.FromSeconds(1)).Etat == EtatLancement.Erreur, "publication ancienne : sidecar arrêté");
-        foreach (var fenetre in (Boolean[])[true, false])
-        {
-            foreach (var age in (TimeSpan[])[frais, TimeSpan.MaxValue])
-            {
-                Vrai(Lanceurs.EtatAntigravity(fenetre, age).Etat != EtatLancement.Relancer, "Antigravity n'est jamais à relancer pour le pad (plus de port de débogage)");
-            }
-        }
     }
 
     [Fact]

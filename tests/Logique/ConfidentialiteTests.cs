@@ -23,11 +23,11 @@ public sealed class ConfidentialiteTests
         var connus = new[]
         {
             "antigravity-conversations.json", "antigravity-quota.json", "quota-antigravity.json", "vues.json", "logi-garde.txt",
-            "etats-en-direct.json", "hook.log", "keypad.json",
+            "hook.log", "keypad.json",
         };
         var sources = String.Join('\n', Sources().Select(s => s.Texte));
         Assert.All(connus, nom => Assert.True(sources.Contains(nom, StringComparison.Ordinal), $"{nom}: no longer written, remove it here and from PRIVACY.md."));
-        Assert.All([.. connus, "quota-claude.json", "diagnostics", "journal\\keypad"], nom =>
+        Assert.All([.. connus, "etats-en-direct.json", "quota-claude.json", "diagnostics", "journal\\keypad"], nom =>
             Assert.True(politique.Contains(nom, StringComparison.Ordinal), $"PRIVACY.md does not name {nom}."));
     }
 
@@ -37,6 +37,16 @@ public sealed class ConfidentialiteTests
         foreach (var (nom, texte) in Sources())
         {
             Assert.False(Regex.IsMatch(texte, @"PluginLog\.\w+\([^;]*Uia\.Titre\w*\("), $"{nom} logs a window title.");
+        }
+    }
+
+    [Fact]
+    public void Aucune_adresse_entiere_du_site_au_journal()
+    {
+        // Its query and fragment can carry an identifier or a token: the host alone is enough for a diagnosis.
+        foreach (var (nom, texte) in Sources())
+        {
+            Assert.False(Regex.IsMatch(texte, @"PluginLog\.\w+\([^;]*this\.Url\b"), $"{nom} logs the whole address of a key.");
         }
     }
 }

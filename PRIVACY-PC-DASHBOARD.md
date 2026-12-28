@@ -37,7 +37,8 @@ instance).
   drawn when Windows turns the screen off.
 - **Website key**: the web address (and optional window title) you type for that key in Logi Options+. Logi Options+
   stores it in your profile; the Plugin uses it only to open that address and find its window.
-- **Addresses of Chrome app windows** (only when you press a Website key without a window title): the address of the
+- **Addresses of Chrome app windows** (only when you press a Website key without a window title, or the Gmail, Calendar or
+  Messages key when no window title is recognised): the address of the
   page shown in each Google Chrome app window (Windows UI Automation), compared with the key's address to find the
   window that key opened, so a second press brings it back or closes it, and never another one. Addresses are read
   at the press, neither kept nor logged.
@@ -45,7 +46,7 @@ instance).
 ## What the Plugin writes, on your computer only
 
 - The plugin log of the Logi Plugin Service (`…\LogiPluginService\Logs\plugin_logs\PcDashboard.log`): technical
-  events, which can include the address of your website key. It stays on your computer.
+  events, which can include the host name (never the full address) of your website key. It stays on your computer.
 - `%LOCALAPPDATA%\NexusKeypad\logs\PcDashboard.log` (and `PcDashboard.1.log`): the same events, kept across restarts
   of the Logi Plugin Service, which recreates its own log each time; at most 4 MB. It stays on your computer.
 - `~/.nexus/status/keypad.json`: the Plugin's version, written when it loads.

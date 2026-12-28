@@ -2,7 +2,6 @@
 namespace Loupedeck.TrinitePlugin
 {
     using System;
-    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Runtime.InteropServices;
@@ -46,8 +45,6 @@ namespace Loupedeck.TrinitePlugin
 
         public static String Exe => Path.Combine(DossierHook, NomExe);
 
-        private static String Choix => Path.Combine(Local, "NexusKeypad", "etats-en-direct.json");
-
         private static void CreerParent(String chemin) => Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(chemin))
             ?? throw new IOException("Chemin sans dossier parent."));
 
@@ -56,9 +53,7 @@ namespace Loupedeck.TrinitePlugin
 
         public static String HooksAntigravity => Path.Combine(Maison, ".gemini", "config", "hooks.json");
 
-        private static readonly JsonSerializerOptions Ecriture = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-
-        private static Int32 _question;
+        internal static readonly JsonSerializerOptions Ecriture = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
         // nexuskeypad-hook.exe livré à côté de la DLL du plugin (donné au chargement : le service charge la DLL en mémoire,
         // sans chemin d'assemblage).
@@ -252,12 +247,7 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        // Posés par le pad (paquet ou sources), chez Claude ou chez Antigravity.
-        public static Boolean Poses() =>
-            ClaudeAvecPad(Lire(ReglagesClaude)) || Lire(HooksAntigravity)?.ContainsKey(CleAntigravity) == true;
-
-        // Au chargement du plugin : remet l'exécutable à jour s'il est posé ; sinon pose la question, une seule fois, quand
-        // Claude ou Antigravity est installé.
+        // Au chargement du plugin : remet l'exécutable à jour s'il est posé.
         public static void Demarrer(String exePaquet)
         {
             ExePaquet = exePaquet;
@@ -284,70 +274,6 @@ namespace Loupedeck.TrinitePlugin
             })
             { IsBackground = true, Name = "EtatsEnDirect" };
             fil.Start();
-        }
-
-        // Action « Live states » : propose de poser, ou de retirer s'ils le sont déjà.
-        public static void Basculer()
-        {
-            if (ExePaquet is not { } exePaquet)
-            {
-                PluginLog.Warning("états en direct : plugin pas encore démarré");
-                return;
-            }
-
-            new Thread(() => Demander(exePaquet, premiereFois: false)) { IsBackground = true, Name = "EtatsEnDirect" }.Start();
-        }
-
-        private static void Demander(String exePaquet, Boolean premiereFois)
-        {
-            if (Interlocked.Exchange(ref _question, 1) == 1)
-            {
-                return; // une question est déjà à l'écran
-            }
-
-            try
-            {
-                var francais = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr";
-                if (Poses())
-                {
-                    var retirer = francais
-                        ? "Retirer les états en direct de Claude et d'Antigravity ?\n\nLes hooks de NexusKeypad et son module de quota pour Claude sont retirés de leurs réglages ; ceux des autres outils restent. Leurs têtes restent sur le pad, au repos."
-                        : "Remove live states for Claude and Antigravity?\n\nNexusKeypad's hooks and its usage module for Claude are removed from their settings; other tools' hooks stay. Their heads stay on the keypad, at rest.";
-                    if (Oui(retirer))
-                    {
-                        Appliquer(exePaquet, pose: false);
-                    }
-
-                    return;
-                }
-
-                var poser = francais
-                    ? "Afficher en direct ce que font Claude et Antigravity (travaille, t'attend, fini) ?\n\n" +
-                      "NexusKeypad ajoute ses hooks à leurs réglages (~/.claude/settings.json, ~/.gemini/config/hooks.json). Ils lancent un petit programme du plugin, copié dans %LOCALAPPDATA%\\NexusKeypad\\hook, qui note seulement leur état dans ~/.nexus/trinite, sur ce PC. Pour Claude s'ajoute un module (nexuskeypad-quota) qui note son quota exact au même endroit. Rien n'est envoyé.\n\n" +
-                      "Pour changer d'avis plus tard : l'action « Live states » du groupe Trinité dans Logi Options+."
-                    : "Show what Claude and Antigravity are doing, live (working, waiting for you, done)?\n\n" +
-                      "NexusKeypad adds its hooks to their settings (~/.claude/settings.json, ~/.gemini/config/hooks.json). They run a small program from the plugin, copied to %LOCALAPPDATA%\\NexusKeypad\\hook, that only writes their state to ~/.nexus/trinite on this PC. For Claude, a module (nexuskeypad-quota) also writes its exact usage there. Nothing is sent anywhere.\n\n" +
-                      "To change your mind later: the \"Live states\" action in the Trinity group of Logi Options+.";
-                var accord = Oui(poser);
-                if (premiereFois)
-                {
-                    CreerParent(Choix);
-                    File.WriteAllText(Choix, new JsonObject { ["choix"] = accord ? "oui" : "non" }.ToJsonString());
-                }
-
-                if (accord)
-                {
-                    Appliquer(exePaquet, pose: true);
-                }
-            }
-            catch (Exception ex)
-            {
-                PluginLog.Warning(ex, "états en direct : question");
-            }
-            finally
-            {
-                Volatile.Write(ref _question, 0);
-            }
         }
 
         // Pose ou retire chez Claude et chez Antigravity ; une erreur remet les deux fichiers tels qu'ils étaient.
@@ -511,14 +437,6 @@ namespace Loupedeck.TrinitePlugin
             var court = longueur > 0 && longueur < tampon.Length ? new String(tampon, 0, (Int32)longueur) : null;
             return court is not null && !court.Contains(' ') ? court : null;
         }
-
-        // Au-dessus des fenêtres mais sans prendre le clavier, « Non » par défaut : une touche Entrée tapée ailleurs pendant
-        // qu'elle apparaît ne vaut pas accord (vu le 25/10 : avec « Oui » par défaut et le premier plan, un Entrée l'a validée).
-        private static Boolean Oui(String texte) =>
-            MessageBoxW(IntPtr.Zero, texte, "NexusKeypad", 0x4 | 0x20 | 0x100 | 0x40000) == 6; // YESNO, ?, DEFBUTTON2, TOPMOST ; IDYES
-
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern Int32 MessageBoxW(IntPtr fenetre, String texte, String titre, UInt32 type);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
         private static extern UInt32 GetShortPathNameW(String chemin, [Out] Char[] court, Int32 taille);

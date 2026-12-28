@@ -29,9 +29,6 @@ namespace Loupedeck.TrinitePlugin
                 case EtatConnexion.Activer:
                     PriseDeconnectee(b, cx, Cy, Ambre);
                     break;
-                case EtatConnexion.Relancer:
-                    Reconnexion(b, cx, Cy, Ambre, s.Temps);
-                    break;
                 case EtatConnexion.Reparer:
                     ClefConnexion(b, cx, Cy);
                     break;
@@ -153,7 +150,7 @@ namespace Loupedeck.TrinitePlugin
             b.FillRectangle(x + 5, y + 19, 4, 4, Ambre); // le manche, tenu par le personnage
         }
 
-        // Préparation : une progression cyan animée, distincte d'une prise en attente ou d'une relance.
+        // Préparation : une progression cyan animée, distincte d'une prise en attente.
         private static void ProgressionConnexion(BitmapBuilder b, Int32 cx, Int32 cy, Double t)
         {
             Rond(b, cx - 20, cy - 8, 40, 16, 4, Cyan);
@@ -164,25 +161,6 @@ namespace Loupedeck.TrinitePlugin
                 var retard = (tete - k + 5) % 5;
                 b.FillRectangle(cx - 15 + k * 6, cy - 3, 4, 6,
                     retard == 0 ? Texte : retard < 3 ? Cyan : new BitmapColor(17, 67, 78));
-            }
-        }
-
-        // Petite flèche circulaire dans le personnage, distincte de la roue de réveil située au-dessus.
-        private static readonly String[] FlecheRelance =
-        [
-            "..########....", ".##########...", "###......###..", "##........##..",
-            "##......######", "##.......####.", "##........##..", "##............",
-            "##............", "###.......##..", ".###.....###..", "..#########...",
-            "...#######....", "..............",
-        ];
-
-        private static void Reconnexion(BitmapBuilder b, Int32 cx, Int32 cy, BitmapColor couleur, Double t)
-        {
-            Rond(b, cx - 15, cy - 14, 30, 28, 4, Fond);
-            Carte(b, FlecheRelance, cx - 14, cy - 13, 2, couleur);
-            if (Math.Floor(t * 2) % 2 == 0)
-            {
-                b.FillRectangle(cx - 6, cy - 13, 4, 2, Texte);
             }
         }
     }

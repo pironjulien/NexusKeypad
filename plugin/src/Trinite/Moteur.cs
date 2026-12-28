@@ -461,7 +461,7 @@ namespace Loupedeck.TrinitePlugin
 #if !POSTE
                     // Le même appui prépare son IA avant toute commande ; un appui de configuration ne peut pas
                     // ouvrir ensuite un ancien chat, ni valider un collage déjà en attente dans la file.
-                    if (touche < Capture && ConnexionPad.Traiter(touche % 3, this._instantane, () => this._instantane))
+                    if (touche < Capture && ConnexionPad.Traiter(touche % 3))
                     {
                         (cible, geste) = (touche % 3, "connect");
                         this._teteRatee = this._horloge.Elapsed.TotalSeconds;

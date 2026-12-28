@@ -5,6 +5,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The Gmail badge shows only the inbox's unread count: a number in the subject of an open mail, such as *Invoice (2026)*, is no longer taken for it, an open mail no longer hides the count given by NexusBrowser, and counts above 999 are read.
+- The Calendar and Messages keys no longer close or raise the Gmail window when the open mail's subject names them.
+- With Google in another language than French or English, the Calendar and Messages keys find their window again instead of opening a new one at each press.
+- The log keeps only the host name of a website key, never its full address.
+- Pressing a connection action again while its disconnection question waits no longer stacks a second question.
+- Connecting or disconnecting an AI keeps its JSON settings indented and their accents readable, instead of rewriting them on one line.
+- A Claude or Codex file locked for an instant is read again at the next turn: its conversation could stay hidden until the app wrote the file again.
+
+### Removed
+- Unused code: closing and reopening an AI app from the keypad, and the former "Live states" question, both out of reach since 1.12.0.
+
 ## [1.12.8] - 2026-12-28
 
 ### Fixed

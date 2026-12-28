@@ -435,9 +435,9 @@ File.WriteAllBytes(Path.Combine(sortie, "tetes.png"), zoom.ToArray(BitmapImageFo
 
 // Connexion NexusKeypad, sans texte sur les touches : visage et objet propres à chaque besoin. Les vraies
 // activités sont prioritaires ; la ligne Relay est vérifiée séparément. « Prêt » garde le dessin habituel.
-EtatConnexion[] connexions = [EtatConnexion.Activer, EtatConnexion.Relancer, EtatConnexion.Reparer, EtatConnexion.Absent,
+EtatConnexion[] connexions = [EtatConnexion.Activer, EtatConnexion.Reparer, EtatConnexion.Absent,
     EtatConnexion.EnCours, EtatConnexion.Erreur, EtatConnexion.Pret];
-String[] libellesConnexion = ["Activate", "Restart", "Repair", "Missing", "Connecting", "Error", "Ready"];
+String[] libellesConnexion = ["Activate", "Repair", "Missing", "Connecting", "Error", "Ready"];
 const Int32 ConnexionMarge = 16, ConnexionLegende = 130, ConnexionPas = 248;
 using var plancheConnexion = new BitmapBuilder(ConnexionLegende + 3 * 132 + 24 + 3 * ConnexionPas + ConnexionMarge,
     connexions.Length * ConnexionPas + 48);

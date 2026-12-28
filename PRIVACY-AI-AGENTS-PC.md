@@ -15,7 +15,8 @@ exactly what the two single-page plugins describe, on your computer only:
   and Windows Update): the
   [PC Dashboard Privacy Policy](https://github.com/pironjulien/NexusKeypad/blob/main/PRIVACY-PC-DASHBOARD.md).
 
-Differences: at each press of its Website key, the addresses of the pages shown in Google Chrome app windows are read
+Differences: at each press of its Website key, or of its Gmail, Calendar or Messages key when no window title is
+recognised, the addresses of the pages shown in Google Chrome app windows are read
 (Windows UI Automation) to find the window that key opened, neither kept nor logged; its log file is
 `…\LogiPluginService\Logs\plugin_logs\AiAgentsPc.log`, kept across restarts in
 `%LOCALAPPDATA%\NexusKeypad\logs\AiAgentsPc.log`; its Website key opens the address you

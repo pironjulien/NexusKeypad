@@ -574,7 +574,7 @@ namespace Loupedeck.TrinitePlugin
                 // pas doublé : sa fenêtre est seulement attendue.
                 if (Environment.TickCount64 - Lances[agent] > 20000)
                 {
-                    var dejaOuverte = Lanceurs.Preparer(agent).Etat is EtatLancement.Pret or EtatLancement.Masquee or EtatLancement.Relancer;
+                    var dejaOuverte = Lanceurs.Preparer(agent).Etat is EtatLancement.Pret or EtatLancement.Masquee;
                     if (dejaOuverte ? Lanceurs.Rappeler(agent) : Lanceurs.Demarrer(agent))
                     {
                         Lances[agent] = Environment.TickCount64;

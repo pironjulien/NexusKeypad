@@ -25,6 +25,8 @@ namespace Loupedeck.TrinitePlugin
     // d'une page ne commence presque jamais par le nom de son hôte (« Example Domain », « GitHub - … ») : chercher l'hôte
     // dans le titre ne la trouvait jamais (6 s d'attente et une fenêtre de plus à chaque appui), et retenir « la nouvelle
     // fenêtre de Chrome » pouvait prendre une autre appli ouverte entre-temps (relectures de Codex et d'Antigravity, 25/10).
+    // Gmail, Agenda et Messages dans une autre langue que leurs Titres : à défaut de titre reconnu, la même lecture d'adresse,
+    // sur l'hôte seul (l'agenda s'ouvre sous /calendar/u/0/r, pas sous /calendar/r), 28/12.
     public sealed record AppliWeb(String Url, String[] Titres, String[] Raccourcis, Boolean AuDebut = false)
     {
 
@@ -40,18 +42,31 @@ namespace Loupedeck.TrinitePlugin
         public static AppliWeb? Site(Signet site) => site is { Url: { } url, Nom: { } nom }
             ? new(url, site.Titre is null ? [] : [site.Titre], [nom], AuDebut: true) : null;
 
+        // Au journal, jamais l'adresse entière : ses paramètres peuvent porter un identifiant ou un jeton.
+        private String Hote => new Uri(this.Url).Host;
+
         private static readonly String Local = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "";
 
         // Sa fenêtre ouverte (appli installée ou fenêtre d'appli), zéro sinon : par son titre, ou sans titre donné par
         // l'adresse de sa page.
-        public IntPtr Fenetre() =>
-            Uia.Fenetres("chrome").FirstOrDefault(h => this.Titres.Length == 0 ? this.MemeSite(h) : this.Reconnue(Uia.Titre(h)));
+        public IntPtr Fenetre()
+        {
+            var fenetres = Uia.Fenetres("chrome");
+            var parTitre = fenetres.FirstOrDefault(h => this.Reconnue(Uia.Titre(h)));
+            return parTitre != IntPtr.Zero ? parTitre : fenetres.FirstOrDefault(this.ParAdresse);
+        }
 
-        // Fenêtre d'appli de Chrome (pas une fenêtre d'onglets, titrée « … - Google Chrome ») dont la page est sous l'adresse.
-        private Boolean MemeSite(IntPtr h) =>
-            !Uia.Titre(h).EndsWith(" - Google Chrome", StringComparison.Ordinal)
+        // Fenêtre d'appli de Chrome (pas une fenêtre d'onglets, titrée « … - Google Chrome ») dont la page est la sienne. Un
+        // site au titre donné n'est cherché que par ce titre.
+        private Boolean ParAdresse(IntPtr h) =>
+            (this.Titres.Length == 0 || !this.AuDebut)
+            && !Uia.Titre(h).EndsWith(" - Google Chrome", StringComparison.Ordinal)
             && Uri.TryCreate(Uia.AdresseDocument(h), UriKind.Absolute, out var page)
-            && Sous(page, new Uri(this.Url));
+            && this.SaPage(page);
+
+        internal Boolean SaPage(Uri page) => this.Titres.Length == 0
+            ? Sous(page, new Uri(this.Url))
+            : !this.AuDebut && page.GetLeftPart(UriPartial.Authority) == new Uri(this.Url).GetLeftPart(UriPartial.Authority);
 
         // Une page est sous une adresse : même origine (schéma, hôte, port ; « www. » ignoré, une redirection vers lui ou
         // depuis lui reste le même site) et chemin égal à celui de l'adresse ou en dessous, au segment près. Deux applis sur
@@ -80,27 +95,44 @@ namespace Loupedeck.TrinitePlugin
 
         // Espaces unifiées des deux côtés : Google Messages écrit « Google Messages pour le Web » avec des espaces insécables
         // (U+00A0) ; sans cela sa fenêtre n'était jamais reconnue et chaque appui en rouvrait une (25/10).
-        private Boolean Reconnue(String titre)
+        // Une fenêtre de Gmail n'est jamais une autre appli : l'objet du mail ouvert peut citer « Google Agenda » (28/12).
+        internal Boolean Reconnue(String titre)
         {
             var lu = Espaces(titre);
-            return !lu.EndsWith(" - Google Chrome", StringComparison.Ordinal) && this.Titres.Select(Espaces).Any(t => this.AuDebut
+            return !lu.EndsWith(" - Google Chrome", StringComparison.Ordinal)
+                && (ReferenceEquals(this, Gmail) || !lu.EndsWith(" - Gmail", StringComparison.Ordinal))
+                && this.Titres.Select(Espaces).Any(t => this.AuDebut
                 ? lu.StartsWith(t, StringComparison.OrdinalIgnoreCase)
                 : lu.Contains(t, StringComparison.OrdinalIgnoreCase));
         }
 
         private static String Espaces(String texte) => Regex.Replace(texte ?? "", @"\s", " ");
 
-        // Non-lus dans le titre de sa fenêtre (sans nombre : 0) ; null si elle n'est pas ouverte.
-        public Int32? NonLus(System.Collections.Generic.IEnumerable<String> titres) =>
-            titres.FirstOrDefault(this.Reconnue) is { } titre
-                ? Regex.Match(titre, @"\((\d+)\)") is { Success: true } m ? Int32.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : 0
-                : null;
+        // Titre de la boîte de réception de Gmail, le seul qui donne ses non-lus : avec un mail ouvert, le titre est l'objet du
+        // mail (« Facture (2026) - … »), et l'absence de nombre n'y veut pas dire « aucun non-lu » (28/12).
+        private static readonly Regex Reception = new(
+            @"^(?:Gmail - )?(?:Boîte de réception|Inbox|Posteingang|Recibidos|Posta in arrivo|Caixa de entrada|Postvak IN)(?: \(([0-9][0-9 .,]*)\))? - \S+@\S+ - Gmail",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        // Non-lus dans le titre de sa fenêtre (sans nombre : 0) ; null si elle n'est pas ouverte, ou si Gmail montre autre chose
+        // que sa boîte de réception.
+        public Int32? NonLus(System.Collections.Generic.IEnumerable<String> titres)
+        {
+            var siens = titres.Where(this.Reconnue).Select(Espaces);
+            return ReferenceEquals(this, Gmail)
+                ? siens.Select(t => Reception.Match(t)).FirstOrDefault(m => m.Success) is { } boite ? Nombre(boite.Groups[1].Value) : null
+                : siens.FirstOrDefault() is { } titre ? Nombre(Regex.Match(titre, @"\((\d+)\)").Groups[1].Value) : null;
+        }
+
+        // Séparateurs de milliers ignorés ; 0 sans nombre, ou s'il est trop grand pour être un compte.
+        private static Int32 Nombre(String lu) =>
+            Int32.TryParse(Regex.Replace(lu, "[^0-9]", ""), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
 
         // Au premier plan : sa fenêtre, sinon lancée puis attendue (6 s au plus) et passée devant ; déjà devant, fermée.
         public void Ouvrir()
         {
             var fenetre = this.Fenetre();
-            if (fenetre != IntPtr.Zero && this.Titres.Length == 0 && !this.MemeSite(fenetre))
+            if (fenetre != IntPtr.Zero && !this.Reconnue(Uia.Titre(fenetre)) && !this.ParAdresse(fenetre))
             {
                 // Identité revérifiée juste avant d'agir (sa page a pu changer depuis) : refusée, cette fenêtre n'est ni
                 // fermée ni ramenée, la page demandée est ouverte.
@@ -127,7 +159,7 @@ namespace Loupedeck.TrinitePlugin
             }
             else
             {
-                PluginLog.Warning($"{this.Url} : fenêtre pas reconnue en 6 s (laissée où elle s'est ouverte)");
+                PluginLog.Warning($"{this.Hote} : fenêtre pas reconnue en 6 s (laissée où elle s'est ouverte)");
             }
         }
 
@@ -152,7 +184,7 @@ namespace Loupedeck.TrinitePlugin
             }
             catch (Exception e)
             {
-                PluginLog.Error(e, $"ouverture de {this.Url}");
+                PluginLog.Error(e, $"ouverture de {this.Hote}");
             }
         }
 

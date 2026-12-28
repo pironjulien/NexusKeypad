@@ -19,10 +19,11 @@ namespace Loupedeck.TrinitePlugin
         private IEnumerable<Conversation> Codex()
         {
             var index = Path.Combine(DossierCodex, "session_index.jsonl");
-            if (File.Exists(index) && File.GetLastWriteTimeUtc(index) != this._indexCodex.Ecrit)
+            if (File.Exists(index) && File.GetLastWriteTimeUtc(index) != this._indexCodex.Ecrit
+                && Lignes(index, 512 * 1024) is { Length: > 0 } lignes)
             {
                 var noms = new Dictionary<String, String>();
-                foreach (var ligne in Lignes(index, 512 * 1024))
+                foreach (var ligne in lignes)
                 {
                     try
                     {

@@ -23,7 +23,7 @@ namespace Loupedeck.TrinitePlugin
     {
     }
 
-    public enum EtatConnexion { Absent, Activer, Relancer, Reparer, Pret, EnCours, Erreur }
+    public enum EtatConnexion { Absent, Activer, Reparer, Pret, EnCours, Erreur }
 
     public sealed record Connexion(EtatConnexion Etat, String Detail)
     {
@@ -745,15 +745,6 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        public static Connexion Lire(Int32 agent, Boolean applicationOuverte, Boolean portDisponible)
-        {
-            var configuration = LireConfiguration(agent);
-            if (configuration.Etat != EtatConnexion.Pret) { return configuration; }
-            return applicationOuverte && agent != 0 && !portDisponible
-                ? configuration with { Etat = EtatConnexion.Relancer, Detail = "Relancer cette IA depuis le pad pour terminer sa connexion." }
-                : configuration;
-        }
-
         // Old installations keep reporting until migrated explicitly. After migration, an off switch in either host
         // or connector also stops callbacks already loaded by a running process.
         public static Boolean EvenementsActifs(String agent) => EvenementsActifs(agent, out _);
@@ -920,7 +911,8 @@ namespace Loupedeck.TrinitePlugin
 
             public void PoserJson(String chemin, JsonObject contenu)
             {
-                this.Poser(chemin, Utf8(Json(contenu)));
+                // Les réglages des IA se relisent et se modifient à la main : indentés, accents tels quels.
+                this.Poser(chemin, Utf8(contenu.ToJsonString(EtatsEnDirect.Ecriture) + "\n"));
                 // Les migrations peuvent retirer/réinsérer une propriété sans changer le réglage. Préserver alors
                 // ses octets, son ordre et sa date ; ce changement de présentation n'est pas une nouvelle activation.
                 if (this._avant[chemin] is not { } avant) { return; }

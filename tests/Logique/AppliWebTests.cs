@@ -32,6 +32,41 @@ public sealed class AppliWebTests
             && AppliWeb.Messages.NonLus(["(3) Messages pour le Web - aide"]) is null, "onglets qui citent Gmail ou Messages : pas de fausse pastille");
     }
 
+    [Fact]
+    public void Non_lus_de_Gmail_seulement_dans_le_titre_de_sa_boite_de_reception()
+    {
+        // With a mail open, the title is its subject: neither its number nor the lack of one is an unread count.
+        Assert.Null(AppliWeb.Gmail.NonLus(["Facture (2026) - a@example.com - Gmail"]));
+        Assert.Null(AppliWeb.Gmail.NonLus(["Bonjour - a@example.com - Gmail"]));
+        Assert.Null(AppliWeb.Gmail.NonLus(["Commande (33612345678) - a@example.com - Gmail"]));
+        Assert.Equal(4, AppliWeb.Gmail.NonLus(["Facture (2026) - a@example.com - Gmail", "Gmail - Inbox (4) - a@example.com - Gmail"]));
+        Assert.Equal(1234, AppliWeb.Gmail.NonLus(["Inbox (1,234) - a@example.com - Gmail"]));
+        Assert.Equal(1234, AppliWeb.Gmail.NonLus(["Boîte de réception (1\u202F234) - a@example.com - Gmail"]));
+        Assert.Equal(5, AppliWeb.Gmail.NonLus(["Posteingang (5) - a@example.com - Gmail"]));
+        Assert.Equal(0, AppliWeb.Messages.NonLus(["(33612345678) Google Messages for web"])); // too big: no exception
+    }
+
+    [Fact]
+    public void Fenetre_de_Gmail_jamais_prise_pour_une_autre_appli()
+    {
+        // The subject of the open mail can name another app: its key closed or raised the Gmail window.
+        Assert.False(AppliWeb.Agenda.Reconnue("Invitation Google Agenda - a@example.com - Gmail"));
+        Assert.False(AppliWeb.Messages.Reconnue("Google Messages for web - a@example.com - Gmail"));
+        Assert.True(AppliWeb.Gmail.Reconnue("Invitation Google Agenda - a@example.com - Gmail"));
+        Assert.True(AppliWeb.Agenda.Reconnue("Google Agenda - Semaine du 28 décembre 2026"));
+    }
+
+    [Fact]
+    public void Appli_au_titre_traduit_reconnue_par_l_hote_de_sa_page()
+    {
+        Assert.True(AppliWeb.Agenda.SaPage(new Uri("https://calendar.google.com/calendar/u/0/r/week")));
+        Assert.False(AppliWeb.Agenda.SaPage(new Uri("https://mail.google.com/mail/u/0/#inbox")));
+        Assert.False(AppliWeb.Agenda.SaPage(new Uri("http://calendar.google.com/calendar/u/0/r")));
+        // A site given with its title is still found by that title only.
+        var site = new AppliWeb("https://example.org/", ["Example"], ["Example"], AuDebut: true);
+        Assert.False(site.SaPage(new Uri("https://example.org/")));
+    }
+
     private static Boolean Sous(String page, String adresse) => AppliWeb.Sous(new Uri(page), new Uri(adresse));
 
     [Fact]

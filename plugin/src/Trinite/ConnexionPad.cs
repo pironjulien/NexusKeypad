@@ -43,17 +43,29 @@ namespace Loupedeck.TrinitePlugin
             {
                 if (Connecteurs.LireConfiguration(agent).Etat != EtatConnexion.Pret)
                 {
-                    Traiter(agent, null);
+                    Traiter(agent);
                     return;
                 }
 
-                if (Oui($"Disconnect {Noms[agent]} from NexusKeypad?\n\nIts activity and controls will be disconnected from the keypad. Other plugins and settings will be preserved."))
+                UneQuestion(() =>
                 {
-                    var resultat = Connecteurs.Desactiver(agent);
-                    Invalider();
-                    if (resultat.Etat != EtatConnexion.Activer) { Informer("NexusKeypad could not finish disconnecting this app. Its connection remains pending."); }
-                }
+                    if (Oui($"Disconnect {Noms[agent]} from NexusKeypad?\n\nIts activity and controls will be disconnected from the keypad. Other plugins and settings will be preserved."))
+                    {
+                        var resultat = Connecteurs.Desactiver(agent);
+                        Invalider();
+                        if (resultat.Etat != EtatConnexion.Activer) { Informer("NexusKeypad could not finish disconnecting this app. Its connection remains pending."); }
+                    }
+                });
             }) { IsBackground = true, Name = "NexusKeypad connexion" }.Start();
+        }
+
+        // Une seule question à l'écran, toutes IA confondues : un appui pendant qu'elle attend n'en empile pas une autre.
+        internal static Boolean UneQuestion(Action question)
+        {
+            if (Interlocked.Exchange(ref _question, 1) == 1) { return false; }
+            try { question(); }
+            finally { Volatile.Write(ref _question, 0); }
+            return true;
         }
 
         private static Connexion Verifier(Int32 agent)
@@ -86,11 +98,6 @@ namespace Loupedeck.TrinitePlugin
             {
                 // Un échec de lecture de l'application ne prouve pas un connecteur endommagé : réessayer au prochain relevé.
                 return configuration with { Etat = EtatConnexion.EnCours, Detail = "The app connection could not be checked yet; normal app use remains available." };
-            }
-
-            if (lancement.Etat == EtatLancement.Relancer)
-            {
-                return configuration with { Etat = EtatConnexion.Relancer, Detail = "Relancer l’application depuis le pad pour terminer sa connexion." };
             }
 
             if (lancement.Etat == EtatLancement.Masquee)
@@ -155,19 +162,17 @@ namespace Loupedeck.TrinitePlugin
         }
 
         // Vrai : l'appui a servi à la configuration ; il ne doit jamais ouvrir une ancienne conversation ensuite.
-        public static Boolean Traiter(Int32 agent, Instantane? instantane, Func<Instantane>? actuel = null)
+        public static Boolean Traiter(Int32 agent)
         {
             var connexion = Lire(forcer: true)[agent];
-            // Une connexion préparée mais encore partielle ne transforme pas chaque appui en dialogue de relance.
-            // L'application reste accessible normalement ; la proposition n'apparaît qu'après l'installation ci-dessous.
-            if (connexion.Etat is EtatConnexion.Pret or EtatConnexion.Relancer or EtatConnexion.EnCours) { return false; }
+            if (connexion.Etat is EtatConnexion.Pret or EtatConnexion.EnCours) { return false; }
             if (Interlocked.Exchange(ref _question, 1) == 1) { return true; }
             // Les questions sont des boîtes modales : jamais sur le fil du moteur, qui continue de dessiner le pad.
-            new Thread(() => Dialoguer(agent, connexion, instantane, actuel)) { IsBackground = true, Name = "NexusKeypad connexion" }.Start();
+            new Thread(() => Dialoguer(agent, connexion)) { IsBackground = true, Name = "NexusKeypad connexion" }.Start();
             return true;
         }
 
-        private static void Dialoguer(Int32 agent, Connexion connexion, Instantane? instantane, Func<Instantane>? actuel)
+        private static void Dialoguer(Int32 agent, Connexion connexion)
         {
             try
             {
@@ -203,30 +208,6 @@ namespace Loupedeck.TrinitePlugin
                     }
                 }
 
-                var maintenant = Lire(forcer: true)[agent];
-                if (maintenant.Etat == EtatConnexion.Relancer)
-                {
-                    Boolean Occupe() => RelanceOccupee(agent, actuel?.Invoke() ?? instantane);
-                    var occupe = Occupe();
-                    if (occupe)
-                    {
-                        Informer($"{Noms[agent]} is in use and will stay open. Its connector is installed; the remaining connection will be checked when the app next starts from the keypad.");
-                    }
-                    else if (Oui($"Enable the keypad controls for {Noms[agent]}?\n\nThe app needs to reopen with its local keypad connection. Save your work first. NexusKeypad will request a normal quit and reopen; cancellation will be respected."))
-                    {
-                        // Le dialogue peut rester ouvert : un tour lancé pendant ce temps prime sur l'ancien relevé.
-                        if (Occupe())
-                        {
-                            Informer("A conversation or microphone has become active. Reopening this app remains pending.");
-                        }
-                        else if (!Lanceurs.Relancer(agent))
-                        {
-                            Lanceurs.Rappeler(agent);
-                            Informer($"{Noms[agent]} kept running. Its connector is installed and basic keypad controls remain available. The remaining connection will be checked when the app next starts from the keypad.");
-                        }
-                    }
-                }
-
                 Invalider();
                 return;
             }
@@ -239,9 +220,6 @@ namespace Loupedeck.TrinitePlugin
             }
             finally { Volatile.Write(ref _question, 0); }
         }
-
-        internal static Boolean RelanceOccupee(Int32 agent, Instantane? instantane) => instantane is null
-            || instantane.DicteeIa == agent || instantane.Conversations[agent].Any(c => c.Etat is Etat.Travaille or Etat.EnFond or Etat.Autorisation or Etat.Attend);
 
         private static Boolean Oui(String texte) => MessageBoxW(IntPtr.Zero, texte, "NexusKeypad", 0x4 | 0x20 | 0x100 | 0x40000) == 6;
         private static void Informer(String texte) => _ = MessageBoxW(IntPtr.Zero, texte, "NexusKeypad", 0x40 | 0x40000);

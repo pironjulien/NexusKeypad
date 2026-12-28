@@ -8,7 +8,7 @@
 #   outils\pad.ps1 cadence [1-60]       -> animation rate (images per second) for a bench, and images sent so far
 #   outils\pad.ps1 snapshot             -> dated JSON cache, without titles or any extra UI reading
 #   outils\pad.ps1 --reel releve        -> forced reading of Antigravity's quota (asked of its NexusKeypad sidecar)
-#   outils\pad.ps1 etats-en-direct      -> the "Live states" action's question (set or remove the hooks)
+#   outils\pad.ps1 etats-en-direct      -> reminder of where an AI is connected or disconnected (its key, or its Options+ action)
 #
 # Guard (25/10): a press or a reading acts on the real pad and the real apps: only with --reel, on the user's consent.
 # Exit code: 0 reply received, 1 plugin absent (no pipe for more than 1 s), 2 refused without --reel, 3 pipe busy for 10 s.
