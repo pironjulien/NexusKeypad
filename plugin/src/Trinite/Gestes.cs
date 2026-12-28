@@ -226,7 +226,7 @@ namespace Loupedeck.TrinitePlugin
         // Photo ou capture d'écran : déjà dans le presse-papiers, collée (Ctrl+V, sans envoyer) dans le champ de l'IA au
         // premier plan, à la suite de ce que l'utilisateur a pu écrire.
         // cible : l'IA visée à l'appui ; vrai si l'image est partie dans son champ.
-        public static Boolean Coller(String geste, Int32 cible)
+        public static Boolean Coller(String geste, Int32 cible, Func<Boolean?> intact)
         {
             // Durée de chaque étape au journal du plugin : la touche mettait 4 à 7 s sur un PC (02/11).
             var chrono = Stopwatch.StartNew();
@@ -239,7 +239,7 @@ namespace Loupedeck.TrinitePlugin
 
             try
             {
-                return CollerMesure(geste, cible, Etape);
+                return CollerMesure(geste, cible, intact, Etape);
             }
             finally
             {
@@ -247,7 +247,7 @@ namespace Loupedeck.TrinitePlugin
             }
         }
 
-        private static Boolean CollerMesure(String geste, Int32 cible, Action<String> etape)
+        private static Boolean CollerMesure(String geste, Int32 cible, Func<Boolean?> intact, Action<String> etape)
         {
             AttendreClaude();
             etape("attente de Claude");
@@ -270,6 +270,20 @@ namespace Loupedeck.TrinitePlugin
             etape("champ");
             if (fenetre is IntPtr f && Toujours(f, geste))
             {
+                var tenue = intact();
+                if (tenue != true)
+                {
+                    PluginLog.Warning(tenue is null ? $"{geste} : presse-papiers tenu par une autre appli, rien n'a été collé"
+                        : $"{geste} : autre chose a été copié entre-temps, rien n'a été collé");
+                    return false;
+                }
+
+                // La vérification a pu attendre : la fenêtre est relue juste avant la frappe.
+                if (!Toujours(f, geste))
+                {
+                    return false;
+                }
+
                 Touches(VK_CONTROL, 0x56);
                 etape("Ctrl+V");
                 return true;
@@ -323,7 +337,12 @@ namespace Loupedeck.TrinitePlugin
                 return -1;
             }
 
-            if (agent >= 0 && !Uia.ConfirmerEtat(() => DicteeObservee(agent), true))
+            if (agent == 1)
+            {
+                // Relire ce que le pad vient de noter lui-même ne confirmerait rien.
+                PluginLog.Info("Dictée : touche envoyée à Codex, qui ne dit pas si son micro est ouvert");
+            }
+            else if (agent >= 0 && !Uia.ConfirmerEtat(() => DicteeObservee(agent), true))
             {
                 PluginLog.Warning("Dictée : geste parti, mais aucun enregistrement actif n’a pu être confirmé.");
                 return -1;
@@ -361,16 +380,24 @@ namespace Loupedeck.TrinitePlugin
         // Dictée de Codex lancée par la touche du pad et pas encore arrêtée par elle.
         public static Boolean DicteeCodexLancee { get; private set; }
 
+        private static DateTime _dicteeCodexDepuis;
+
+        // Ce que devient cette dictée quand un appui demande l'arrêt. Vrai : sa touche l'arrête. Faux : aucune en cours (jamais
+        // lancée, ou Codex fermé). Null : lancée, mais sa touche a disparu des réglages de Codex : peut-être encore ouverte, donc
+        // aucun autre micro n'est lancé (28/12/2026 : il l'était), au plus 30 min, la limite de la touche rouge.
+        internal static Boolean? ArretDicteeCodex(Boolean lancee, Boolean ouvert, TimeSpan duree, Boolean touche) =>
+            !lancee || !ouvert ? false : touche ? true : duree > TimeSpan.FromMinutes(30) ? false : null;
+
         private static String? DicterCodex(IntPtr fenetre)
         {
             if (Connecteurs.CleDicteeCodex() is { } cle && Accelerateur(cle) is { } touches)
             {
                 var probleme = Raccourci(fenetre, touches);
                 DicteeCodexLancee = probleme is null;
+                _dicteeCodexDepuis = DateTime.UtcNow;
                 return probleme;
             }
 
-            DicteeCodexLancee = false;
             return "touche de dictée de Codex introuvable (~/.codex/keybindings.json, posée par le connecteur)";
         }
 
@@ -481,19 +508,17 @@ namespace Loupedeck.TrinitePlugin
             // a été désactivé entre-temps. Seul le démarrage d'une nouvelle dictée respecte ensuite sa désactivation.
             Boolean Lancee(Int32 agent) => Process.GetProcessesByName(Observateur.Processus[agent]).Length > 0;
             // Dictée de Codex lancée par sa touche globale : la même touche l'arrête, où que soit l'utilisateur.
-            if (DicteeCodexLancee && !Lancee(1))
+            var touches = DicteeCodexLancee && Connecteurs.CleDicteeCodex() is { } cle ? Accelerateur(cle) : null;
+            var arret = ArretDicteeCodex(DicteeCodexLancee, Lancee(1), DateTime.UtcNow - _dicteeCodexDepuis, touches is not null);
+            if (arret == true)
             {
-                DicteeCodexLancee = false; // Codex fermé : sa dictée aussi
-            }
-
-            if (DicteeCodexLancee && Connecteurs.CleDicteeCodex() is { } cle && Accelerateur(cle) is { } touches)
-            {
-                Touches(touches);
+                Touches(touches!);
                 DicteeCodexLancee = false;
                 return true;
             }
 
-            var inconnue = false;
+            DicteeCodexLancee = arret is null;
+            var inconnue = arret is null;
             if (Lancee(2))
             {
                 if (Uia.Cliquer(Observateur.Processus[2], Js.Arrets))
@@ -525,7 +550,7 @@ namespace Loupedeck.TrinitePlugin
                     // Son bouton d'arrêt relu par UI Automation (enregistrement en cours).
                     return Uia.FenetrePrincipale(Observateur.Processus[2]) is var f && f != IntPtr.Zero ? Uia.BoutonActif(f, Js.Arrets) : null;
                 }
-                return agent == 1 ? DicteeCodexLancee : null;
+                return null; // Codex ne montre pas l'état de sa dictée
             }
             catch (Exception) { return null; }
         }

@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.12.8] - 2026-12-28
+
+### Fixed
+- The capture and photo keys no longer paste something else into the AI: what you copy between the press and the paste is noticed, and nothing is pasted.
+- The dictation key never opens a second microphone while Codex's may still be open. When Codex's dictation shortcut had gone from its settings during a dictation started from the keypad, the next press started another one elsewhere.
+- A chat marked unread in Codex while the keypad's plugin was stopped lights its key again at the next start, and one read meanwhile goes out. The keypad now keeps Codex's last unread list from one start to the next.
+- If Codex changes the format of its unread list, alerts stay lit instead of going out as if everything had been read.
+
 ## [1.12.7] - 2026-12-28
 
 ### Fixed
@@ -1309,7 +1317,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.7...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.8...HEAD
+[1.12.8]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.7...v1.12.8
 [1.12.7]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.6...v1.12.7
 [1.12.6]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.5...v1.12.6
 [1.12.5]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.4...v1.12.5

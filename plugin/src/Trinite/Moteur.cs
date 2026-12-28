@@ -494,6 +494,11 @@ namespace Loupedeck.TrinitePlugin
                             {
                                 cible = dictee;
                                 this._observateur.SuivreDictee(dictee); // touche rouge seulement pour une dictée lancée, dans son appli
+                                if (dictee == 1)
+                                {
+                                    // La touche est partie ; Codex ne montre pas si son micro s'est ouvert.
+                                    (reussi, cause) = ("~", "dictation key sent, Codex does not show its state");
+                                }
                             }
                             else if (dictee == Gestes.DicteeArretee)
                             {
@@ -1077,7 +1082,7 @@ namespace Loupedeck.TrinitePlugin
 
             // Collé seulement dans l'IA visée au moment de l'appui : si l'utilisateur est passé sur une autre appli pendant
             // la copie, rien n'est collé (relecture de Codex, 25/10).
-            if (!Gestes.Coller(geste, cible))
+            if (!Gestes.Coller(geste, cible, this._observateur.Telephone.EncoreCopiee))
             {
                 return (cible, "paste failed");
             }

@@ -195,6 +195,54 @@ public sealed class EtatsTests
         var ids = Observateur.NonLusCodex(json);
         Vrai(ids is not null && ids.SetEquals(["t1", "t2", "t3"]), "toutes identités et hôtes réunis");
         Vrai(Observateur.NonLusCodex("{}") is null, "format absent : rien de déduit");
+        // Une forme nouvelle, à n'importe quel niveau, n'est pas « tout est lu » : les alertes restent.
+        foreach (var niveau in new[] { "[\"t1\"]", "{\"a\":[\"t1\"]}", "{\"a\":{\"local:x\":{\"t1\":true}}}", "{\"a\":{\"local:x\":[{\"id\":\"t1\"}]}}" })
+        {
+            Vrai(Observateur.NonLusCodex("{\"electron-thread-read-state-v1\":{\"version\":2,\"unreadByIdentity\":" + niveau + "}}") is null, "forme inconnue : rien de déduit, " + niveau);
+        }
+
+        Vrai(Observateur.NonLusCodex("{\"electron-thread-read-state-v1\":{\"version\":1,\"unreadByIdentity\":{}}}")!.Count == 0, "vraiment vide : tout est lu");
+    }
+
+    [Fact]
+    public void Non_lus_de_Codex_compares_d_un_demarrage_a_l_autre()
+    {
+        var dossier = Directory.CreateTempSubdirectory("nexuskeypad-garde-").FullName;
+        try
+        {
+            Vrai(Observateur.ChargerNonLus(dossier) is null, "jamais gardés");
+            Vrai(Observateur.EcartNonLus(null, new HashSet<String> { "a" }) is { Lues.Length: 0, Remises.Length: 0 }, "premier relevé sans mémoire : rien n'est rallumé");
+            Observateur.GarderNonLus(dossier, new HashSet<String> { "lue-depuis", "toujours" });
+            var (lues, remises) = Observateur.EcartNonLus(Observateur.ChargerNonLus(dossier), new HashSet<String> { "toujours", "remise" });
+            Vrai(lues.SequenceEqual(["lue-depuis"]) && remises.SequenceEqual(["remise"]), "lue ou remise en non lue pendant l'arrêt du plugin");
+            File.WriteAllText(Path.Combine(dossier, "non-lus-codex.json"), "{");
+            Vrai(Observateur.ChargerNonLus(dossier) is null, "illisible : comme un premier démarrage");
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Un_second_micro_ne_part_jamais_quand_celui_de_Codex_est_peut_etre_ouvert()
+    {
+        var minute = TimeSpan.FromMinutes(1);
+        Vrai(Gestes.ArretDicteeCodex(lancee: true, ouvert: true, minute, touche: true) == true, "sa touche l'arrête");
+        Vrai(Gestes.ArretDicteeCodex(lancee: true, ouvert: true, minute, touche: false) is null, "touche disparue : inconnu, rien d'autre n'est lancé");
+        Vrai(Gestes.ArretDicteeCodex(lancee: false, ouvert: true, minute, touche: false) == false, "aucune dictée");
+        Vrai(Gestes.ArretDicteeCodex(lancee: true, ouvert: false, minute, touche: true) == false, "Codex fermé : sa dictée aussi");
+        Vrai(Gestes.ArretDicteeCodex(lancee: true, ouvert: true, TimeSpan.FromMinutes(31), touche: false) == false, "jamais bloqué pour toujours");
+        Vrai(Gestes.ArretDicteeCodex(lancee: true, ouvert: true, TimeSpan.FromMinutes(31), touche: true) == true, "une longue dictée s'arrête encore par sa touche");
+    }
+
+    [Fact]
+    public void Le_collage_reconnait_son_image_dans_le_presse_papiers()
+    {
+        var depot = PressePapiers.Depot(@"C:\Temp\capture-ia.webp");
+        Vrai(PressePapiers.MemeDepot([.. depot, 0, 0, 0, 0], @"C:\Temp\capture-ia.webp"), "la nôtre, mémoire arrondie par Windows");
+        Vrai(!PressePapiers.MemeDepot(depot, @"C:\Temp\capture-ia.web"), "un nom plus court");
+        Vrai(!PressePapiers.MemeDepot(depot, @"C:\Temp\autre.webp") && !PressePapiers.MemeDepot([], @"C:\Temp\capture-ia.webp"), "un autre fichier, ou aucun");
     }
 
     [Fact]

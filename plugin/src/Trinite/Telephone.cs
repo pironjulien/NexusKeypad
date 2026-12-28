@@ -278,6 +278,9 @@ namespace Loupedeck.TrinitePlugin
         // Image et fichier dans le presse-papiers (PressePapiers : API Win32, sans processus).
         private String? _copiee; // fichier publié dans le presse-papiers : jamais élagué
 
+        // L'image publiée est encore celle du presse-papiers : rien d'autre n'y a été copié depuis.
+        public Boolean? EncoreCopiee() => this._copiee is { } fichier ? PressePapiers.Tient(fichier) : false;
+
         public Boolean Copier()
         {
             var photo = this.Derniere;

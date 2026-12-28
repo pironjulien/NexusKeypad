@@ -83,6 +83,11 @@ namespace Loupedeck.TrinitePlugin
                 var temporaire = FichierVues + ".tmp";
                 File.WriteAllText(temporaire, json);
                 File.Move(temporaire, FichierVues, overwrite: true);
+                if (this._nonLusCodex is { } nonLus)
+                {
+                    GarderNonLus(DossierVues, nonLus); // après les regards : jamais une liste en avance sur eux
+                }
+
                 this._vuesChangees = false;
                 this._vuesGardees = DateTime.UtcNow;
             }

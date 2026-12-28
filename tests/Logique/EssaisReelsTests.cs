@@ -32,6 +32,7 @@ public sealed class EssaisReelsTests
             Vrai(PressePapiers.Poser(webp), "presse-papiers : trois formats posés");
             Vrai(LecturePressePapiers.Formats().SetEquals([8u, 15u, LecturePressePapiers.Png]), "presse-papiers : PNG, CF_DIB et CF_HDROP lisibles");
             Vrai(LecturePressePapiers.Fichier() == webp, "presse-papiers : fichier joint = le WebP");
+            Vrai(PressePapiers.Tient(webp) == true && PressePapiers.Tient(webp + "2") == false, "presse-papiers : reconnu avant le collage");
             Vrai(LecturePressePapiers.Dib() == (7, 3, 32), "presse-papiers : DIB 7×3 en 32 bits");
         }
         finally

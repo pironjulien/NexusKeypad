@@ -36,11 +36,7 @@ namespace Loupedeck.TrinitePlugin
                 dib = Dib(image);
             }
 
-            var chemin = Encoding.Unicode.GetBytes(Path.GetFullPath(fichier) + "\0\0");
-            var depot = new Byte[20 + chemin.Length]; // DROPFILES : pFiles, pt, fNC, fWide
-            BitConverter.GetBytes(20).CopyTo(depot, 0);
-            BitConverter.GetBytes(1).CopyTo(depot, 16);
-            chemin.CopyTo(depot, 20);
+            var depot = Depot(fichier);
 
             // Fenêtre de message propre : propriétaire du presse-papiers (avec une fenêtre nulle, SetClipboardData peut échouer).
             var fenetre = CreateWindowEx(0, "STATIC", "", 0, 0, 0, 0, 0, new IntPtr(-3), IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
@@ -76,6 +72,63 @@ namespace Loupedeck.TrinitePlugin
                 }
             }
         }
+
+        // DROPFILES (pFiles, pt, fNC, fWide), puis le chemin.
+        internal static Byte[] Depot(String fichier)
+        {
+            var chemin = Encoding.Unicode.GetBytes(Path.GetFullPath(fichier) + "\0\0");
+            var depot = new Byte[20 + chemin.Length];
+            BitConverter.GetBytes(20).CopyTo(depot, 0);
+            BitConverter.GetBytes(1).CopyTo(depot, 16);
+            chemin.CopyTo(depot, 20);
+            return depot;
+        }
+
+        // Le presse-papiers tient-il encore ce fichier, et lui seul ? Lu juste avant Ctrl+V : une copie faite par
+        // l'utilisateur pendant que le pad prépare la fenêtre partait à la place de l'image (audit de Codex, 28/12/2026). Son
+        // contenu plutôt que son numéro de séquence, qui avance aussi à la fermeture de notre propre copie. Null : tenu trop longtemps par une autre
+        // appli (20 essais en 1 s, comme pour y copier), on ne sait pas.
+        public static Boolean? Tient(String fichier)
+        {
+            var ouvert = false;
+            for (var essai = 0; essai < 20 && !(ouvert = OpenClipboard(IntPtr.Zero)); essai++)
+            {
+                Thread.Sleep(50);
+            }
+
+            if (!ouvert)
+            {
+                return null;
+            }
+
+            try
+            {
+                var donnees = GetClipboardData(CfHdrop);
+                var adresse = donnees == IntPtr.Zero ? IntPtr.Zero : GlobalLock(donnees);
+                if (adresse == IntPtr.Zero)
+                {
+                    return false;
+                }
+
+                try
+                {
+                    var octets = new Byte[(Int32)Math.Min(GlobalSize(donnees), 65536)];
+                    Marshal.Copy(adresse, octets, 0, octets.Length);
+                    return MemeDepot(octets, fichier);
+                }
+                finally
+                {
+                    GlobalUnlock(donnees);
+                }
+            }
+            finally
+            {
+                CloseClipboard();
+            }
+        }
+
+        // Windows arrondit la taille de la mémoire : seuls les octets du dépôt attendu comptent, double zéro final compris.
+        internal static Boolean MemeDepot(ReadOnlySpan<Byte> octets, String fichier) => octets.StartsWith(Depot(fichier));
 
         // Un format : copié en mémoire globale, cédée au presse-papiers s'il l'accepte (libérée sinon).
         private static Boolean Poser(UInt32 format, Byte[] octets)
@@ -144,6 +197,12 @@ namespace Loupedeck.TrinitePlugin
 
         [DllImport("user32.dll")]
         private static extern Boolean CloseClipboard();
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetClipboardData(UInt32 format);
+
+        [DllImport("kernel32.dll")]
+        private static extern UIntPtr GlobalSize(IntPtr memoire);
 
         [DllImport("user32.dll")]
         private static extern IntPtr SetClipboardData(UInt32 format, IntPtr memoire);

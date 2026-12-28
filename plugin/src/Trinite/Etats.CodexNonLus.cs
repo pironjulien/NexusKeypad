@@ -15,7 +15,9 @@ namespace Loupedeck.TrinitePlugin
         // Une fin, puis le temps que Codex l'ait notée non lue si l'utilisateur n'est pas sur cette conversation.
         private static readonly TimeSpan DelaiNonLuCodex = TimeSpan.FromSeconds(3);
 
-        private HashSet<String>? _nonLusCodex;
+        // Les non-lus au dernier relevé, gardés d'un démarrage à l'autre avec les regards (GarderVues) : ce qui a changé pendant
+        // que le plugin était arrêté se voit au premier relevé (28/12/2026 : une fin remise en non lue restait éteinte).
+        private HashSet<String>? _nonLusCodex = ChargerNonLus(DossierVues);
         private Boolean _nonLusCodexLus; // relus à ce tour : sinon rien n'est déduit
         private Boolean _codexRegarde; // Codex devant, écran allumé
 
@@ -30,20 +32,50 @@ namespace Loupedeck.TrinitePlugin
                 return;
             }
 
-            if (this._nonLusCodex is { } anciens)
+            var (lues, remises) = EcartNonLus(this._nonLusCodex, nonLus);
+            foreach (var id in lues)
             {
-                foreach (var id in anciens.Where(i => !nonLus.Contains(i)))
-                {
-                    this.MarquerVu(1, id);
-                }
+                this.MarquerVu(1, id);
+            }
 
-                foreach (var id in nonLus.Where(i => !anciens.Contains(i)))
-                {
-                    this._vuesChangees |= this._vues.TryRemove($"1:{id}", out _);
-                }
+            foreach (var id in remises)
+            {
+                this._vues.TryRemove($"1:{id}", out _);
+            }
+
+            if (this._nonLusCodex is null || lues.Length + remises.Length > 0)
+            {
+                // Gardé tout de suite, sans les 5 s des autres regards : un arrêt dans l'intervalle perdait ce changement.
+                this._vuesChangees = true;
+                this._vuesGardees = DateTime.MinValue;
             }
 
             this._nonLusCodex = nonLus;
+        }
+
+        // Entre deux relevés : les conversations lues dans Codex, et celles devenues ou remises non lues. Sans relevé d'avant,
+        // rien n'est déduit : rallumer tous les non-lus rallumerait des fins déjà vues sur le pad (05/11).
+        internal static (String[] Lues, String[] Remises) EcartNonLus(IReadOnlySet<String>? avant, IReadOnlySet<String> maintenant) =>
+            avant is null ? ([], []) : (avant.Where(i => !maintenant.Contains(i)).ToArray(), maintenant.Where(i => !avant.Contains(i)).ToArray());
+
+        internal static HashSet<String>? ChargerNonLus(String dossier)
+        {
+            try
+            {
+                var fichier = Path.Combine(dossier, "non-lus-codex.json");
+                return File.Exists(fichier) ? JsonSerializer.Deserialize<HashSet<String>>(File.ReadAllText(fichier)) : null;
+            }
+            catch (Exception)
+            {
+                return null; // illisible : comme un premier démarrage
+            }
+        }
+
+        internal static void GarderNonLus(String dossier, IReadOnlySet<String> nonLus)
+        {
+            var fichier = Path.Combine(dossier, "non-lus-codex.json");
+            File.WriteAllText(fichier + ".tmp", JsonSerializer.Serialize(nonLus));
+            File.Move(fichier + ".tmp", fichier, overwrite: true);
         }
 
         // Fin ou question d'une conversation que Codex, devant l'utilisateur, ne compte pas parmi ses non-lus : elle est
@@ -84,15 +116,23 @@ namespace Loupedeck.TrinitePlugin
                 return null;
             }
 
+            // Un niveau inattendu : la forme a changé. Passé sous silence, « rien de non lu » éteignait des alertes.
             var ids = new HashSet<String>(StringComparer.Ordinal);
-            foreach (var identite in parIdentite.EnumerateObject().Where(i => i.Value.ValueKind == JsonValueKind.Object))
+            foreach (var identite in parIdentite.EnumerateObject())
             {
-                foreach (var hote in identite.Value.EnumerateObject().Where(h => h.Value.ValueKind == JsonValueKind.Array))
+                if (identite.Value.ValueKind != JsonValueKind.Object)
                 {
-                    foreach (var id in hote.Value.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() : null).OfType<String>())
+                    return null;
+                }
+
+                foreach (var hote in identite.Value.EnumerateObject())
+                {
+                    if (hote.Value.ValueKind != JsonValueKind.Array || hote.Value.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String))
                     {
-                        ids.Add(id);
+                        return null;
                     }
+
+                    ids.UnionWith(hote.Value.EnumerateArray().Select(x => x.GetString()!));
                 }
             }
 
