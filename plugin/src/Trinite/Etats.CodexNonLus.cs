@@ -17,7 +17,7 @@ namespace Loupedeck.TrinitePlugin
 
         // Les non-lus au dernier relevé, gardés d'un démarrage à l'autre avec les regards (GarderVues) : ce qui a changé pendant
         // que le plugin était arrêté se voit au premier relevé (28/12/2026 : une fin remise en non lue restait éteinte).
-        private HashSet<String>? _nonLusCodex = ChargerNonLus(DossierVues);
+        private HashSet<String>? _nonLusCodex;
         private Boolean _nonLusCodexLus; // relus à ce tour : sinon rien n'est déduit
         private Boolean _codexRegarde; // Codex devant, écran allumé
 

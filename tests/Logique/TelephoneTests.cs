@@ -100,6 +100,88 @@ public sealed class TelephoneTests
             Assert.Equal("image 2", File.ReadAllText(telephone.Derniere!.Fichier));
             Assert.Equal(".jpg", Path.GetExtension(telephone.Derniere.Fichier));
             Assert.Equal("image 1", File.ReadAllText(avant)); // perhaps still in the clipboard
+
+            // Same second, same size: only the last change differs (a mask drawn at once, or a tool that keeps the date).
+            version = "1766000060 900 2025-12-17 20:14:20.100000000 +0100";
+            telephone.Rafraichir();
+            version = "1766000060 900 2025-12-17 20:14:20.200000000 +0100";
+            telephone.Rafraichir();
+            Assert.Equal("image 4", File.ReadAllText(telephone.Derniere!.Fichier));
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void La_photo_d_un_telephone_ne_passe_pas_pour_celle_d_un_autre()
+    {
+        // Another phone chosen in NexusAndroid: the previous one's photo stayed on the key and pasted, 10 minutes if the new
+        // phone was away, for ever if it had no photo; and two photos alike (path, second, size) shared one copy.
+        const String Ligne = "1766000000 1000 2025-12-17 20:13:20.000000000 +0100 /sdcard/DCIM/Camera/20251217_201320";
+        var dossier = Dossier();
+        var note = Path.Combine(dossier, "wifi.json");
+        void Noter(String serie, String adresse = "") => File.WriteAllText(note, $$"""{"serialno":"{{serie}}","address":"{{adresse}}"}""");
+        Noter("A");
+        var (appareils, photo, rapatries) = ("A\tdevice\n", Ligne + ".jpg\n", new List<String>());
+        Action pendantLeRapatriement = () => { };
+        var maintenant = DateTime.UtcNow;
+        try
+        {
+            using var telephone = new Telephone
+            {
+                WifiNote = note,
+                Cache = Path.Combine(dossier, "photos"),
+                _adb = "adb",
+                Maintenant = () => maintenant,
+                Suivi = new(null),
+                Lancer = (_, arguments, _) =>
+                {
+                    if (arguments.Contains(" pull ", StringComparison.Ordinal))
+                    {
+                        rapatries.Add(arguments.Split(' ')[1]);
+                        File.WriteAllText(arguments.Split('"')[3], "image de " + rapatries[^1]);
+                        pendantLeRapatriement();
+                    }
+
+                    return (0, arguments == "devices" ? "List of devices attached\n" + appareils : arguments.Contains("ls -t", StringComparison.Ordinal) ? photo : "");
+                },
+            };
+            telephone.Rafraichir();
+            Assert.NotNull(telephone.Derniere);
+            Noter("A", "10.0.0.42:43333");
+            appareils = "";
+            telephone.Rafraichir();
+            Assert.NotNull(telephone.Derniere); // same phone, new port, short drop
+            telephone._ecoute = true;
+            Assert.False(telephone.FiletDu());
+            Noter("B");
+            Assert.True(telephone.FiletDu(), "A changed note is read at once, not after the 30-second safety net.");
+            telephone._ecoute = false;
+            telephone.Rafraichir();
+            Assert.Null(telephone.Derniere); // B away
+
+            (appareils, photo, maintenant) = ("B\tdevice\n", "", maintenant.AddSeconds(15));
+            Assert.Equal("B", telephone.Connecter("adb"));
+            telephone.Rafraichir();
+            Assert.Null(telephone.Derniere); // B without a photo
+
+            photo = Ligne + ".jpg\n";
+            telephone.Rafraichir();
+            Assert.Equal("image de B", File.ReadAllText(telephone.Derniere!.Fichier));
+
+            // Same name and dates, another extension: their reduced copies, named without it, must differ too.
+            var jpg = Path.GetFileNameWithoutExtension(telephone.Derniere.Fichier);
+            photo = Ligne + ".png\n";
+            telephone.Rafraichir();
+            Assert.NotEqual(jpg, Path.GetFileNameWithoutExtension(telephone.Derniere!.Fichier));
+
+            // A pull from B that ends once A is chosen again.
+            photo = Ligne + "_2.jpg\n";
+            pendantLeRapatriement = () => { Noter("A"); telephone.Connecter("adb"); };
+            telephone.Rafraichir();
+            Assert.Null(telephone.Derniere);
         }
         finally
         {
@@ -126,6 +208,7 @@ public sealed class TelephoneTests
                 extension => Assert.Contains($" /sdcard/{dossier}/*.{extension} ", Telephone.CommandeDerniere, StringComparison.Ordinal));
         }
 
+        Assert.Contains("stat -c '%Y %s %z %n'", Telephone.CommandeDerniere, StringComparison.Ordinal); // %z: last change, to the nanosecond
         Assert.Contains("| grep -v /thumbnail_ | head -1", Telephone.CommandeDerniere, StringComparison.Ordinal);
     }
 

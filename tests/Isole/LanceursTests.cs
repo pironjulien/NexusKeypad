@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Loupedeck.TrinitePlugin;
@@ -85,16 +84,6 @@ public sealed class LanceursTests
         Vrai(Lire() == "b.exe" && recherches == 2, "déplacé : cherché de nouveau");
         installe = null;
         Vrai(Lire() is null && Lire() is null && recherches == 4, "absent : une installation est vue au relevé suivant");
-    }
-
-    [Fact]
-    public void La_dictee_ne_compte_que_l_appli_elle_meme()
-    {
-        // Claude Code in a terminal, or an Antigravity Node helper, with the app closed: counted by its name alone, it passed
-        // for an app that does not answer, and every dictation was refused, Win+H included.
-        var racine = typeof(LanceursTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "NexusKeypad.Repository").Value!;
-        var gestes = File.ReadAllText(Path.Combine(racine, "plugin", "src", "Trinite", "Gestes.cs"));
-        Vrai(!gestes.Contains("GetProcessesByName(Observateur.Processus", StringComparison.Ordinal), "une IA ouverte se lit par Lanceurs.Ouverte");
     }
 
     [Fact]

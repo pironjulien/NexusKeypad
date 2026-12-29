@@ -204,6 +204,7 @@ public static class Codex
                         if (correspondances.Count == 0)
                         {
                             etat["unmatched_permission"] = true;
+                            etat["unmatched_at"] = debut; // « at » suit ensuite les autres outils
                             etat["tracking_complete"] = false; // hooks partiellement actifs ou format inconnu : secours journaux
                         }
                         foreach (var correspondance in correspondances)

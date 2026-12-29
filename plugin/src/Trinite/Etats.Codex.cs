@@ -498,23 +498,33 @@ namespace Loupedeck.TrinitePlugin
             }
 
             // Heure de la demande elle-même : les hooks des autres outils redatent le fichier, et un accord refusé y reste noté
-            // jusqu'à la fin du tour.
+            // jusqu'à la fin du tour. unmatched_at : demande que le hook n'a pu rattacher à aucun outil.
             private static DateTime Demande(JsonElement hook, String etat, DateTime quand)
             {
                 var heures = hook.TryGetProperty("tools", out var outils)
                     ? outils.EnumerateObject().Where(o => o.Value.GetProperty("state").GetString() == etat)
-                        .Select(o => o.Value.GetProperty("at").GetDouble()).ToArray()
+                        .Select(o => o.Value.GetProperty("at").GetDouble()).ToList()
                     : [];
-                return heures.Length > 0 ? DateTimeOffset.FromUnixTimeMilliseconds((Int64)(heures.Max() * 1000)).UtcDateTime : quand;
+                if (etat == "perm" && hook.TryGetProperty("unmatched_at", out var seule)) { heures.Add(seule.GetDouble()); }
+                return heures.Count > 0 ? DateTimeOffset.FromUnixTimeMilliseconds((Int64)(heures.Max() * 1000)).UtcDateTime : quand;
             }
 
             // Réponses du modèle dans le journal (response_item) ; les sorties d'outils n'en sont pas.
             private static readonly String[] Etapes = ["\"type\":\"reasoning\"", "\"role\":\"assistant\"",
                 "\"type\":\"function_call\"", "\"type\":\"custom_tool_call\"", "\"type\":\"local_shell_call\""];
 
-            // Signes que le travail a repris après un accord.
-            private static readonly String[] Reprise = ["\"type\":\"exec_command_begin\"", "\"type\":\"patch_apply_begin\"",
-                "\"type\":\"mcp_tool_call_begin\"", "\"type\":\"agent_message\"", "\"type\":\"agent_reasoning\""];
+            // Les mêmes en event_msg. Un début d'outil n'en est pas un : ce peut être celui d'un autre, lancé en parallèle.
+            private static readonly String[] Reprise = ["\"type\":\"agent_message\"", "\"type\":\"agent_reasoning\""];
+
+            // Le modèle a continué : la demande en cours a eu sa réponse, accord ou refus.
+            private void Continuer(DateTime quand)
+            {
+                if (quand > this._derniereEtape) { this._derniereEtape = quand; }
+                if (this._accord && this.Etat is Etat.Attend or Etat.Autorisation && quand >= this.Depuis)
+                {
+                    (this.Etat, this._accord) = (Etat.Travaille, false);
+                }
+            }
 
             public void Lire(String ligne, DateTime parDefaut)
             {
@@ -522,7 +532,7 @@ namespace Loupedeck.TrinitePlugin
                 if (quand > this._dernierEvenement) { this._dernierEvenement = quand; }
                 if (ligne.Contains("\"response_item\"", StringComparison.Ordinal))
                 {
-                    if (quand > this._derniereEtape && Etapes.Any(e => ligne.Contains(e, StringComparison.Ordinal))) { this._derniereEtape = quand; }
+                    if (Etapes.Any(e => ligne.Contains(e, StringComparison.Ordinal))) { this.Continuer(quand); }
                     this.LireQuestion(ligne, parDefaut);
                     return;
                 }
@@ -532,7 +542,6 @@ namespace Loupedeck.TrinitePlugin
                     return;
                 }
 
-                if (quand > this._derniereEtape && Reprise.Any(r => ligne.Contains(r, StringComparison.Ordinal))) { this._derniereEtape = quand; }
                 if (ligne.Contains("\"type\":\"task_started\"", StringComparison.Ordinal))
                 {
                     if (quand > this._derniereEtape) { this._derniereEtape = quand; }
@@ -564,11 +573,9 @@ namespace Loupedeck.TrinitePlugin
                     var texte = question.Success ? ChaineJson(question.Groups[1].Value).TrimEnd('*', '_', ' ', ')', '»', '"', '\n') : "";
                     (this.Etat, this.Depuis, this._accord) = (texte.EndsWith('?') ? Etat.Attend : Etat.Fini, quand, false);
                 }
-                else if (this._accord && this.Etat is Etat.Attend or Etat.Autorisation && quand >= this.Depuis
-                    && Reprise.Any(r => ligne.Contains(r, StringComparison.Ordinal)))
+                else if (Reprise.Any(r => ligne.Contains(r, StringComparison.Ordinal)))
                 {
-                    // Accord donné pendant le tour : le travail a repris (commande lancée, réponse…).
-                    (this.Etat, this._accord) = (Etat.Travaille, false);
+                    this.Continuer(quand);
                 }
             }
 

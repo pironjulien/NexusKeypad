@@ -643,6 +643,16 @@ public sealed class ConnecteursTests
                 File.WriteAllText(reglages, Connecteurs.ActiverToml(File.ReadAllText(reglages), EtatsEnDirect.PluginClaudePublic, true));
                 Vrai(Connecteurs.LireConfiguration(1).Etat == EtatConnexion.Reparer, "another active Codex copy is still adopted");
             }
+            if (agent == 0)
+            {
+                // An official install cut short leaves a pending receipt; turned off in Claude since, an update must not turn it on.
+                var enAttente = new JsonObject { ["version"] = Connecteurs.Version, ["active"] = false, ["identity"] = identite, ["pending"] = true }.ToJsonString();
+                File.WriteAllText(Recu(0), enAttente);
+                Vrai(Connecteurs.LireConfiguration(0).Etat == EtatConnexion.Activer, "pending install turned off in the app stays off");
+                File.WriteAllText(reglages, reglagesAvant);
+                Vrai(Connecteurs.LireConfiguration(0).Etat == EtatConnexion.Reparer, "pending install still on: to finish");
+                File.WriteAllText(Recu(0), perime.ToJsonString());
+            }
             Couper(null);
             Vrai(Connecteurs.LireConfiguration(agent).Etat == EtatConnexion.Reparer, "no written choice: still to adopt " + agent);
             File.WriteAllText(reglages, reglagesAvant);

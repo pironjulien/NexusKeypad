@@ -29,23 +29,30 @@ namespace Loupedeck.TrinitePlugin
         private static readonly String DossierRelais = Path.Combine(Maison, ".nexus", "relay", "v1");
         private static readonly TimeSpan Fenetre = TimeSpan.FromDays(3); // au-delà, une conversation n'est plus « active »
 
-        private readonly ConcurrentDictionary<String, DateTime> _vues = ChargerVues(); // agent:id → dernier regard de l'utilisateur
+        private readonly ConcurrentDictionary<String, DateTime> _vues; // agent:id → dernier regard de l'utilisateur
         private Boolean _vuesChangees;
         private DateTime _vuesGardees = DateTime.MinValue;
 
         // Regards gardés sur disque (3 jours, comme une demande) : un redémarrage du plugin ou de Logi ne rallume pas une fin déjà vue (05/11).
         private static String DossierVues => Path.Combine(Local, "NexusKeypad");
 
-        private static String FichierVues => Path.Combine(DossierVues, "vues.json");
+        private readonly String _dossierVues; // DossierVues ; un autre pour les tests
 
-        private static ConcurrentDictionary<String, DateTime> ChargerVues()
+        public Observateur(String? dossierVues = null)
+        {
+            this._dossierVues = dossierVues ?? DossierVues;
+            this._vues = ChargerVues(Path.Combine(this._dossierVues, "vues.json"));
+            this._nonLusCodex = ChargerNonLus(this._dossierVues);
+        }
+
+        private static ConcurrentDictionary<String, DateTime> ChargerVues(String fichier)
         {
             var vues = new ConcurrentDictionary<String, DateTime>();
             try
             {
-                if (File.Exists(FichierVues))
+                if (File.Exists(fichier))
                 {
-                    using var doc = JsonDocument.Parse(File.ReadAllText(FichierVues));
+                    using var doc = JsonDocument.Parse(File.ReadAllText(fichier));
                     foreach (var p in doc.RootElement.EnumerateObject())
                     {
                         if (p.Value.TryGetDouble(out var ms))
@@ -67,9 +74,10 @@ namespace Loupedeck.TrinitePlugin
             return vues;
         }
 
-        private void GarderVues()
+        // arret : le plugin s'arrête, les regards des 5 dernières secondes sont gardés aussi.
+        internal void GarderVues(Boolean arret = false)
         {
-            if (!this._vuesChangees || DateTime.UtcNow - this._vuesGardees < TimeSpan.FromSeconds(5))
+            if (!this._vuesChangees || (!arret && DateTime.UtcNow - this._vuesGardees < TimeSpan.FromSeconds(5)))
             {
                 return;
             }
@@ -81,13 +89,14 @@ namespace Loupedeck.TrinitePlugin
                 var limite = DateTime.UtcNow - Fenetre;
                 var json = JsonSerializer.Serialize(this._vues.Where(v => v.Value > limite)
                     .ToDictionary(v => v.Key, v => new DateTimeOffset(v.Value, TimeSpan.Zero).ToUnixTimeMilliseconds()));
-                Directory.CreateDirectory(DossierVues);
-                var temporaire = FichierVues + ".tmp";
+                Directory.CreateDirectory(this._dossierVues);
+                var fichier = Path.Combine(this._dossierVues, "vues.json");
+                var temporaire = fichier + ".tmp";
                 File.WriteAllText(temporaire, json);
-                File.Move(temporaire, FichierVues, overwrite: true);
+                File.Move(temporaire, fichier, overwrite: true);
                 if (this._nonLusCodex is { } nonLus)
                 {
-                    GarderNonLus(DossierVues, nonLus); // après les regards : jamais une liste en avance sur eux
+                    GarderNonLus(this._dossierVues, nonLus); // après les regards : jamais une liste en avance sur eux
                 }
 
                 this._vuesGardees = DateTime.UtcNow;
@@ -113,7 +122,6 @@ namespace Loupedeck.TrinitePlugin
         private DateTime _quotaAgyLu = QuotaAntigravity.Lu(); // heure du dernier relevé publié par le sidecar
         private DateTime? _agyOuvertDepuis; // null : Antigravity fermé
         private String? _selectionAgy;
-        private DateTime _selectionAgyLue = DateTime.MinValue; // écrite après la sélection et lue avant elle : jamais plus récente
         private Int64 _tour;
         private (DateTime Ecrit, String? Compte) _compteClaude = (DateTime.MinValue, null);
         private String? _perimetreQuotaClaude;
@@ -240,18 +248,10 @@ namespace Loupedeck.TrinitePlugin
 
             var ouverte = Enumerable.Range(0, Processus.Length).Select(this.Lancee).ToArray();
             this.SuivreNonLusCodex();
-            var selAgyLue = this._selectionAgyLue;
-            var selAgy = this._selectionAgy;
             // Écran éteint, personne ne regarde : la conversation laissée devant doit encore pouvoir appeler (22/12).
             var eteint = this.EcranEteint();
             this._claudeRegarde = !eteint && premier == Processus[0];
             this._codexRegarde = !eteint && premier == Processus[1];
-            if (!eteint && premier == Processus[2] && selAgy is not null)
-            {
-                // À l'heure de la lecture, pas du tour : une question posée depuis, la vue déjà changée, n'a pas été vue.
-                this.MarquerVu(2, selAgy, selAgyLue);
-            }
-
             List<Conversation>[] listes;
             lock (this._verrouListes)
             {
@@ -394,7 +394,7 @@ namespace Loupedeck.TrinitePlugin
             return retires;
         }
 
-        private Boolean Vu(Int32 agent, String id, DateTime depuis) => this._vues.TryGetValue($"{agent}:{id}", out var quand) && quand > depuis;
+        internal Boolean Vu(Int32 agent, String id, DateTime depuis) => this._vues.TryGetValue($"{agent}:{id}", out var quand) && quand > depuis;
 
         // État noté par les hooks (nexuskeypad-hook.exe) pour une session ; null si aucun.
         private static (String Etat, DateTime Quand)? Hook(String agent, String session)

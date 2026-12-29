@@ -1252,6 +1252,9 @@ namespace Loupedeck.TrinitePlugin
                 }
             }
 
+#if !POSTE
+            this._observateur.GarderVues(arret: true); // plus aucun tour ni geste n'en note
+#endif
             _ = Observateur.ArreterEcran();
             this._observateur.Telephone.Dispose();
         }

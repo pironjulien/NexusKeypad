@@ -13,8 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pressing a connection action again while its disconnection question waits no longer stacks a second question.
 - Connecting or disconnecting an AI keeps its JSON settings indented and their accents readable, instead of rewriting them on one line.
 - Claude's key no longer stays lit for an answer, a question or an error that arrives in the conversation you have in front of you: it counts as seen after 3 seconds, as with Codex. With the screen off, or Claude behind another window, it still calls you.
-- Codex's key keeps blinking while an approval waits, even when another tool finishes or Codex writes to its log meanwhile. An approval you refused goes out as soon as Codex continues.
-- A question from Antigravity no longer goes unnoticed when it comes just after you switched to another of its conversations.
+- Codex's key keeps blinking while an approval waits, even when another tool starts or finishes or Codex writes to its log meanwhile. An approval you refused goes out as soon as Codex continues.
+- A question from Antigravity no longer goes unnoticed when it comes just after you switched to another of its conversations, or when you come back to Antigravity straight on another one.
 - An alert seen just before the keypad's plugin restarts no longer lights up again.
 - When the PC goes to sleep as its screen turns off, the keypad no longer goes dead for a few seconds at wake-up.
 - Turning the plugin off or reloading it in Options+ no longer leaves Windows calling code that is gone, which could stop Logi's plugin service.
@@ -23,13 +23,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The dictation key works again when an AI app is closed but another program of the same name runs, such as Claude Code in a terminal: it refused every dictation, the Windows one included.
 - Antigravity's key, and the capture and photo keys aimed at it, bring its window back from the notification area even when its connector has stopped answering.
 - Codex's blinking key opens the chat that calls you even when it is the last one the keypad opened and you have moved to another chat in Codex since.
-- An update no longer turns NexusKeypad back on in an AI app where you had turned it off in that app's own settings.
+- An update no longer turns NexusKeypad back on in an AI app where you had turned it off in that app's own settings, even if its installation in Claude had been cut short.
 - Running the uninstaller again after an AI app could not be disconnected tries to disconnect it again, instead of deleting the program that app still calls and announcing a success.
 - While Antigravity is closed, the keypad no longer searches the Start menu for it every 5 seconds.
-- A screenshot or photo cropped or masked on the phone, then saved under the same name, replaces the earlier version on the photo key: the key kept showing and pasting the image from before the change.
+- A screenshot or photo cropped or masked on the phone, then saved under the same name, replaces the earlier version on the photo key: the key kept showing and pasting the image from before the change, even when the new one had the same size and date.
 - The photo key ignores the small temporary thumbnail some phones write just before a screenshot, and finds every image of the folders it watches: JPEG screenshots in *Pictures/Screenshots*, PNG photos, extensions in capitals.
-- After another phone is chosen in NexusAndroid, the photo key no longer takes the photos of the previous one while it is still connected.
-- With the screen off, the mute key acts at the first press even when the sound output has changed since.
+- After another phone is chosen in NexusAndroid, the photo key no longer takes the photos of the previous one while it is still connected, nor keeps its last photo while the new one is away or has none.
+- The mute key acts at the first press on the sound output in use, even when it has just changed or changed while the screen was off.
 - Antigravity's NexusKeypad helper stops within about a minute when the Antigravity server that started it is gone, instead of calling it every 3 seconds without end.
 - Developer tools: a press quoted as one argument (`pad.ps1 "appui 9"`) needs `--reel` too, a refused restart of Logi's plugin service is no longer announced as done, and a local build always carries the current hook.
 - The privacy policy of the complete edition says, as the README and the two other policies did, that pressing the website, Gmail, Calendar or Messages key can read the page addresses of Chrome app windows to find the one it opened.

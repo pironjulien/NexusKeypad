@@ -265,9 +265,8 @@ namespace Loupedeck.TrinitePlugin
 
             this._barreAgyLue = lignes is not null;
             var agyOuvert = Connecteurs.EvenementsActifs("antigravity") && Uia.FenetrePrincipale(Processus[2]) != IntPtr.Zero;
-            var lue = DateTime.UtcNow;
-            this._selectionAgy = agyOuvert ? Uia.ConversationAntigravityAffichee() : null;
-            this._selectionAgyLue = lue;
+            this.NoterVueAgy(() => !this.EcranEteint() && PremierPlan() == Processus[2],
+                () => agyOuvert ? Uia.ConversationAntigravityAffichee() : null);
             if (agyOuvert && Uia.ModeleAntigravity() is { } modele && this._quotas[2] is { } quota)
             {
                 var famille = QuotaAntigravity.FamilleModele(modele);
@@ -278,6 +277,19 @@ namespace Loupedeck.TrinitePlugin
                     // Choisir un modèle ne rafraîchit pas les données de consommation : garder leur vraie date.
                     QuotaAntigravity.Garder(choisi, this._quotaAgyLu);
                 }
+            }
+        }
+
+        // Vue par l'utilisateur seulement si Antigravity était devant, écran allumé, à cette lecture même : une vue lue en
+        // arrière-plan n'est plus forcément celle qu'il trouve en revenant. À l'heure de la lecture : une question posée depuis,
+        // la vue déjà changée, n'a pas été vue.
+        internal void NoterVueAgy(Func<Boolean> devant, Func<String?> affichee)
+        {
+            var (regardee, lue) = (devant(), DateTime.UtcNow);
+            this._selectionAgy = affichee();
+            if (regardee && this._selectionAgy is { } vue)
+            {
+                this.MarquerVu(2, vue, lue);
             }
         }
 

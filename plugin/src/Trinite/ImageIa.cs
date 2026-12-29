@@ -31,7 +31,9 @@ namespace Loupedeck.TrinitePlugin
         // 3 Mo (1,8 Mo pour une photo de 12 Mpx), l'IA reçoit alors les pixels du JPEG sans seconde perte.
         public static String? Ecrire(String source, String baseSortie)
         {
-            using var codec = SKCodec.Create(source);
+            // Fermée ici : ouverte par SkiaSharp, une image illisible restait verrouillée.
+            using var flux = File.OpenRead(source);
+            using var codec = SKCodec.Create(flux);
             if (codec is null)
             {
                 return null;

@@ -300,7 +300,7 @@ namespace Loupedeck.TrinitePlugin
 
         public static Int32 Dicter()
         {
-            switch (ArreterDicteeOuverte())
+            switch (ArreterDicteeOuverte(Lanceurs.Ouverte))
             {
                 case true:
                     return DicteeArretee;
@@ -500,7 +500,7 @@ namespace Loupedeck.TrinitePlugin
 
         // Arrête la dictée en cours où qu'elle soit : vrai si une a été arrêtée, faux s'il n'y en avait aucune, null si une
         // appli lancée ne répond pas (on ne sait pas). Codex : la dictée lancée par la touche du pad.
-        private static Boolean? ArreterDicteeOuverte()
+        internal static Boolean? ArreterDicteeOuverte(Func<Int32, Boolean> ouverte)
         {
             // Un micro déjà ouvert doit toujours pouvoir être arrêté par ce geste explicite, même si le connecteur
             // a été désactivé entre-temps. Seul le démarrage d'une nouvelle dictée respecte ensuite sa désactivation.
@@ -508,7 +508,7 @@ namespace Loupedeck.TrinitePlugin
             // muette, faisaient refuser toute dictée.
             // Dictée de Codex lancée par sa touche globale : la même touche l'arrête, où que soit l'utilisateur.
             var touches = DicteeCodexLancee && Connecteurs.CleDicteeCodex() is { } cle ? Accelerateur(cle) : null;
-            var arret = ArretDicteeCodex(DicteeCodexLancee, Lanceurs.Ouverte(1), DateTime.UtcNow - _dicteeCodexDepuis, touches is not null);
+            var arret = ArretDicteeCodex(DicteeCodexLancee, ouverte(1), DateTime.UtcNow - _dicteeCodexDepuis, touches is not null);
             if (arret == true)
             {
                 Touches(touches!);
@@ -518,7 +518,7 @@ namespace Loupedeck.TrinitePlugin
 
             DicteeCodexLancee = arret is null;
             var inconnue = arret is null;
-            if (Lanceurs.Ouverte(2))
+            if (ouverte(2))
             {
                 if (Uia.Cliquer(Observateur.Processus[2], Js.Arrets))
                 {
@@ -527,7 +527,7 @@ namespace Loupedeck.TrinitePlugin
                 inconnue |= DicteeObservee(2) != false;
             }
 
-            if (Lanceurs.Ouverte(0))
+            if (ouverte(0))
             {
                 if (Uia.ArreterDicteeClaude())
                 {

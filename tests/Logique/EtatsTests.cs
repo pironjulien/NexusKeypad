@@ -338,6 +338,66 @@ public sealed class EtatsTests
     }
 
     [Fact]
+    public void La_dictee_ne_compte_que_les_applis_ouvertes()
+    {
+        // Claude Code in a terminal, or an Antigravity Node helper, with the app closed: counted by its name alone, it passed
+        // for an app that does not answer, and every dictation was refused, Win+H included. Lanceurs.Ouverte tells the app from
+        // them (LanceursTests); here, no app open: each one is asked for, and nothing holds the dictation back.
+        var demandees = new List<Int32>();
+        Vrai(Gestes.ArreterDicteeOuverte(agent => { demandees.Add(agent); return false; }) == false, "aucune appli ouverte : la dictée part");
+        Assert.Equal([0, 1, 2], demandees.Order());
+        var gestes = File.ReadAllText(Path.Combine(Commun.Depot, "plugin", "src", "Trinite", "Gestes.cs"));
+        Vrai(gestes.Contains("ArreterDicteeOuverte(Lanceurs.Ouverte)", StringComparison.Ordinal)
+            && !gestes.Contains("GetProcessesByName(Observateur.Processus", StringComparison.Ordinal), "ouverte se lit par Lanceurs.Ouverte");
+    }
+
+    [Fact]
+    public void Une_vue_d_Antigravity_lue_en_arriere_plan_n_est_pas_un_regard()
+    {
+        // A asked while Antigravity was behind; the user came back straight to B: A, the last view read, went out unseen.
+        var dossier = Directory.CreateTempSubdirectory("nexuskeypad-vues-").FullName;
+        try
+        {
+            var observateur = new Observateur(dossier);
+            observateur.NoterVueAgy(() => false, () => "a");
+            Vrai(observateur.ConversationAffichee(2, relire: false) == "a", "la vue est connue");
+            Vrai(!observateur.Vu(2, "a", DateTime.MinValue), "pas devant ou écran éteint : pas vue");
+            var avant = DateTime.UtcNow.AddTicks(-1);
+            observateur.NoterVueAgy(() => true, () => "b");
+            Vrai(observateur.Vu(2, "b", avant) && !observateur.Vu(2, "a", DateTime.MinValue), "devant : la vue de cette lecture seule");
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Un_regard_des_5_dernieres_secondes_est_garde_a_l_arret()
+    {
+        var dossier = Directory.CreateTempSubdirectory("nexuskeypad-vues-").FullName;
+        try
+        {
+            var observateur = new Observateur(dossier);
+            observateur.MarquerVu(0, "a");
+            observateur.GarderVues();
+            observateur.MarquerVu(0, "b");
+            observateur.GarderVues();
+            Vrai(!new Observateur(dossier).Vu(0, "b", DateTime.MinValue), "en marche : une écriture toutes les 5 s");
+            observateur.GarderVues(arret: true);
+            var relu = new Observateur(dossier);
+            Vrai(relu.Vu(0, "a", DateTime.MinValue) && relu.Vu(0, "b", DateTime.MinValue), "à l'arrêt : tous gardés");
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+
+        var moteur = File.ReadAllText(Path.Combine(Depot, "plugin", "src", "Trinite", "Moteur.cs"));
+        Vrai(moteur[moteur.IndexOf("public void Dispose()", StringComparison.Ordinal)..].Contains("GarderVues(arret: true)", StringComparison.Ordinal), "l'arrêt du moteur les garde");
+    }
+
+    [Fact]
     public void Abonnement_a_l_ecran_retire_a_l_arret()
     {
         Observateur.SuivreEcran();

@@ -41,22 +41,30 @@ namespace Loupedeck.TrinitePlugin
         }
 
         // Points de plus de 2 s : libérés puis rouverts sur la sortie par défaut du moment. Appelé sous le verrou.
-        private static void Rouvrir()
+        private static void Rouvrir(Boolean maintenant = false)
         {
-            if (Environment.TickCount64 - _points <= 2000)
+            if (!maintenant && Environment.TickCount64 - _points <= 2000)
             {
                 return;
             }
 
             if (Points[0] is var (ancien, ancienneCrete))
             {
-                Marshal.ReleaseComObject(ancien);
-                Marshal.ReleaseComObject(ancienneCrete);
+                Liberer(ancien);
+                Liberer(ancienneCrete);
             }
 
-            Points[0] = Ouvrir(0);
+            Points[0] = Sortie();
             _points = Environment.TickCount64;
         }
+
+        private static void Liberer(Object point)
+        {
+            if (Marshal.IsComObject(point)) { Marshal.ReleaseComObject(point); }
+        }
+
+        // Ouvre la sortie par défaut ; remplacé par les tests, qui ne coupent jamais le vrai son.
+        internal static Func<(IAudioEndpointVolume Volume, IAudioMeterInformation Crete)?> Sortie { get; set; } = () => Ouvrir(0);
 
         // Coupe ou rétablit le son (flux 0, la sortie par défaut) ; vrai si c'est fait.
         public static Boolean Basculer(Int32 flux)
@@ -65,10 +73,9 @@ namespace Loupedeck.TrinitePlugin
             {
                 lock (Verrou)
                 {
-                    // Écran éteint, rien ne relit le poste : les points gardés peuvent être ceux d'une sortie disparue
+                    // La sortie de l'appui même : les points gardés peuvent être ceux d'une autre, encore branchée ou disparue
                     // (écran HDMI éteint avec son audio).
-                    Rouvrir();
-                    Points[flux] ??= Ouvrir(flux);
+                    Rouvrir(maintenant: true);
                     if (Points[flux] is not { Volume: var volume })
                     {
                         return false;
@@ -371,7 +378,7 @@ namespace Loupedeck.TrinitePlugin
         }
 
         [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IAudioEndpointVolume
+        internal interface IAudioEndpointVolume
         {
             [PreserveSig] Int32 RegisterControlChangeNotify(IntPtr rappel);
             [PreserveSig] Int32 UnregisterControlChangeNotify(IntPtr rappel);
@@ -389,7 +396,7 @@ namespace Loupedeck.TrinitePlugin
         }
 
         [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IAudioMeterInformation
+        internal interface IAudioMeterInformation
         {
             [PreserveSig] Int32 GetPeakValue(out Single crete);
         }

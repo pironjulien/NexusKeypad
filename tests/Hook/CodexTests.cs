@@ -156,6 +156,13 @@ public sealed class CodexTests : IDisposable
         Vrai(Noter("PermissionRequest", permissionRecente, 1068) && Actuel() == "perm",
             "Le vieux Stop n'empêche pas une vraie permission ultérieure.");
 
+        Noter("UserPromptSubmit", Charge("unmatched"), 1068.1);
+        Noter("PreToolUse", Charge("unmatched", "voisin", outil: "Other"), 1068.2);
+        Noter("PermissionRequest", Charge("unmatched", outil: "Bash"), 1068.3);
+        Noter("PostToolUse", Charge("unmatched", "voisin"), 1068.4);
+        Vrai(Actuel() == "perm" && Etat()["at"]!.GetValue<Double>() == 1068.4 && Etat()["unmatched_at"]!.GetValue<Double>() == 1068.3,
+            "Une permission sans outil connu garde son heure quand un autre outil finit.");
+
         Noter("UserPromptSubmit", Charge("concurrent"), 1070);
         Parallel.For(0, 8, i =>
         {

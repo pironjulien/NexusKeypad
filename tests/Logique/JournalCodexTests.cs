@@ -183,6 +183,19 @@ public sealed class JournalCodexTests
             Vrai(Fusion([.. attente, L("20:50:05.000", "\"type\":\"response_item\",\"payload\":{" + suite + "}")], perm) == Etat.Travaille, "accord refusé, le modèle continue : " + suite);
         }
 
+        // A tool started in parallel proves nothing about the request, in the hook's state or in the journal's own.
+        var demande = L("20:50:00.000", "\"type\":\"event_msg\",\"payload\":{\"type\":\"exec_approval_request\",\"call_id\":\"call_a\"}");
+        foreach (var lancement in new[] { "exec_command_begin", "patch_apply_begin", "mcp_tool_call_begin" })
+        {
+            var autre = L("20:50:01.000", "\"type\":\"event_msg\",\"payload\":{\"type\":\"" + lancement + "\",\"call_id\":\"call_b\"}");
+            Vrai(Fusion([.. attente, autre], perm) == Etat.Autorisation, "autre outil lancé, accord du hook : " + lancement);
+            Vrai(Journal([debut, demande, autre], false, InstantJournal).Item1 == Etat.Autorisation, "autre outil lancé, accord du journal : " + lancement);
+        }
+
+        // Refused, then the model goes on with a response_item alone: the journal's own request goes out too.
+        Vrai(Fusion([debut, demande, Appel("20:50:05.000", "call_c")], perm) == Etat.Travaille, "accord du journal refusé, le modèle continue");
+        Vrai(Journal([debut, demande, Appel("20:50:05.000", "call_c")], false, InstantJournal).Item1 == Etat.Travaille, "de même sans hook");
+
         // The hook keeps a refused request as "perm" and a later tool dates its file again: the request's own time counts.
         static String Redate(String heureHook) => HookCodex("perm", "PreToolUse", heure: heureHook)[..^1] + ",\"tools\":{\"exec-a\":{\"state\":\"perm\",\"at\":"
             + (DateTimeOffset.Parse("2026-10-27T20:50:00Z", System.Globalization.CultureInfo.InvariantCulture).ToUnixTimeMilliseconds() / 1000.0).ToString(System.Globalization.CultureInfo.InvariantCulture) + "}}}";
@@ -190,6 +203,10 @@ public sealed class JournalCodexTests
         Vrai(etat == Etat.Autorisation, "autre outil lancé pendant l'attente → l'accord reste");
         Vrai(depuis == new DateTime(2026, 10, 27, 20, 50, 0, DateTimeKind.Utc), "à l'heure de sa demande : ni question déjà vue rallumée, ni accord déjà ouvert pris pour un nouveau");
         Vrai(Fusion([.. attente, Appel("20:50:05.000", "call_c")], Redate("20:50:06.000")) == Etat.Travaille, "accord refusé puis nouvel outil → ne revient pas");
+        static String SansOutil(String heureHook) => HookCodex("perm", "PostToolUse", heure: heureHook)[..^1] + ",\"tools\":{},\"unmatched_at\":"
+            + (DateTimeOffset.Parse("2026-10-27T20:50:00Z", System.Globalization.CultureInfo.InvariantCulture).ToUnixTimeMilliseconds() / 1000.0).ToString(System.Globalization.CultureInfo.InvariantCulture) + "}";
+        Vrai(Observateur.EtatJournalCodexAvecHook(attente, false, InstantJournal, SansOutil("20:50:03.000")) == (Etat.Autorisation, depuis), "demande sans outil connu : à son heure aussi");
+        Vrai(Fusion([.. attente, Appel("20:50:05.000", "call_c")], SansOutil("20:50:06.000")) == Etat.Travaille, "et ne revient pas non plus");
     }
 
     [Fact]
