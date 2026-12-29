@@ -98,5 +98,5 @@ namespace Loupedeck.TrinitePlugin
     }
 
     // Dernière photo du téléphone : copie locale, miniature prête pour la touche.
-    public sealed record Photo(String Fichier, BitmapImage? Miniature);
+    public sealed record Photo(String Fichier, BitmapImage? Miniature, String Telephone = ""); // Telephone : numéro de série lu sur l'appareil qui l'a donnée
 }

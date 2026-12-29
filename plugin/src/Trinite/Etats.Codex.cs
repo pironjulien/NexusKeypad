@@ -423,6 +423,7 @@ namespace Loupedeck.TrinitePlugin
             public Etat Etat = Etat.Repos;
             public DateTime Depuis = DateTime.MinValue;
             private Boolean _accord; // Attend un accord pendant le tour (pas une question de fin)
+            private readonly HashSet<String> _demandes = []; // appels (call_id) dont cet accord attend la réponse
             private DateTime _debutTour = DateTime.MinValue;
             private String? _tour;
             private DateTime _dernierEvenement = DateTime.MinValue;
@@ -463,6 +464,14 @@ namespace Loupedeck.TrinitePlugin
                         || h.GetProperty("turn_id").GetString() != this._tour)
                     {
                         return journal;
+                    }
+
+                    // Fin de l'outil demandé, attestée par le hook : elle règle la demande quoi que le journal ait écrit depuis
+                    // (jetons, sortie d'un autre outil). Par son identifiant : la fin d'un autre outil n'en dit rien.
+                    if (this._accord && this._demandes.Count > 0 && h.TryGetProperty("finished_tools", out var finis)
+                        && this._demandes.IsSubsetOf(finis.EnumerateArray().Select(f => f.GetString() ?? "")))
+                    {
+                        journal = (Etat.Travaille, this.Depuis);
                     }
 
                     var quand = DateTimeOffset.FromUnixTimeMilliseconds((Int64)(h.GetProperty("at").GetDouble() * 1000)).UtcDateTime;
@@ -526,6 +535,23 @@ namespace Loupedeck.TrinitePlugin
                 }
             }
 
+            private void Demander(Etat etat, String ligne, DateTime quand)
+            {
+                if (!this._accord) { this._demandes.Clear(); }
+                this._demandes.Add(Champ(ligne, "call_id") ?? ""); // sans identifiant : aucune fin d'outil ne la règle
+                (this.Etat, this.Depuis, this._accord) = (etat, quand, true);
+            }
+
+            // La même fin d'outil, écrite au journal.
+            private void Finir(String ligne)
+            {
+                if (this._accord && this._demandes.RemoveWhere(d => d.Length > 0 && ligne.Contains($"\"{d}\"", StringComparison.Ordinal)) > 0
+                    && this._demandes.Count == 0)
+                {
+                    (this.Etat, this._accord) = (Etat.Travaille, false);
+                }
+            }
+
             public void Lire(String ligne, DateTime parDefaut)
             {
                 var quand = Horodatage(ligne) ?? parDefaut;
@@ -533,6 +559,7 @@ namespace Loupedeck.TrinitePlugin
                 if (ligne.Contains("\"response_item\"", StringComparison.Ordinal))
                 {
                     if (Etapes.Any(e => ligne.Contains(e, StringComparison.Ordinal))) { this.Continuer(quand); }
+                    else if (ligne.Contains("_output\"", StringComparison.Ordinal)) { this.Finir(ligne); }
                     this.LireQuestion(ligne, parDefaut);
                     return;
                 }
@@ -552,11 +579,11 @@ namespace Loupedeck.TrinitePlugin
                 }
                 else if (ligne.Contains("_approval_request\"", StringComparison.Ordinal))
                 {
-                    (this.Etat, this.Depuis, this._accord) = (Etat.Autorisation, quand, true); // une commande ou un fichier à accorder
+                    this.Demander(Etat.Autorisation, ligne, quand); // une commande ou un fichier à accorder
                 }
                 else if (ligne.Contains("\"type\":\"request_user_input\"", StringComparison.Ordinal))
                 {
-                    (this.Etat, this.Depuis, this._accord) = (Etat.Attend, quand, true);
+                    this.Demander(Etat.Attend, ligne, quand);
                 }
                 else if (ligne.Contains("\"type\":\"turn_aborted\"", StringComparison.Ordinal))
                 {
@@ -576,6 +603,10 @@ namespace Loupedeck.TrinitePlugin
                 else if (Reprise.Any(r => ligne.Contains(r, StringComparison.Ordinal)))
                 {
                     this.Continuer(quand);
+                }
+                else if (ligne.Contains("\"type\":\"item_completed\"", StringComparison.Ordinal) || ligne.Contains("_end\"", StringComparison.Ordinal))
+                {
+                    this.Finir(ligne);
                 }
             }
 

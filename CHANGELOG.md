@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pressing a connection action again while its disconnection question waits no longer stacks a second question.
 - Connecting or disconnecting an AI keeps its JSON settings indented and their accents readable, instead of rewriting them on one line.
 - Claude's key no longer stays lit for an answer, a question or an error that arrives in the conversation you have in front of you: it counts as seen after 3 seconds, as with Codex. With the screen off, or Claude behind another window, it still calls you.
-- Codex's key keeps blinking while an approval waits, even when another tool starts or finishes or Codex writes to its log meanwhile. An approval you refused goes out as soon as Codex continues.
+- Codex's key keeps blinking while an approval waits, even when another tool starts or finishes or Codex writes to its log meanwhile. An approval you refused goes out as soon as Codex continues, and one you gave goes out for good once its tool ends.
 - With some thirty Claude sub-agents at work in one conversation, the keypad misses fewer of its events: a tool that starts and changes nothing on the key no longer waits its turn behind the others.
 - A question from Antigravity no longer goes unnoticed when it comes just after you switched to another of its conversations, or when you come back to Antigravity straight on another one.
 - An alert seen just before the keypad's plugin restarts no longer lights up again.
@@ -29,7 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - While Antigravity is closed, the keypad no longer searches the Start menu for it every 5 seconds.
 - A screenshot or photo cropped or masked on the phone, then saved under the same name, replaces the earlier version on the photo key: the key kept showing and pasting the image from before the change, even when the new one had the same size and date.
 - The photo key ignores the small temporary thumbnail some phones write just before a screenshot, and finds every image of the folders it watches: JPEG screenshots in *Pictures/Screenshots*, PNG photos, extensions in capitals.
-- After another phone is chosen in NexusAndroid, the photo key no longer takes the photos of the previous one while it is still connected, nor keeps its last photo while the new one is away or has none.
+- After another phone is chosen in NexusAndroid, the photo key no longer takes the photos of the previous one while it is still connected, nor keeps its last photo while the new one is away or has none. Each photo carries the serial number read on the phone that gave it, checked again just before it is shown and copied; a choice that cannot be read for an instant keeps the previous phone and never lets another one in.
 - The mute key acts at the first press on the sound output in use, even when it has just changed or changed while the screen was off.
 - Antigravity's NexusKeypad helper stops within about a minute when the Antigravity server that started it is gone, instead of calling it every 3 seconds without end.
 - Developer tools: a press quoted as one argument (`pad.ps1 "appui 9"`) needs `--reel` too, a refused restart of Logi's plugin service is no longer announced as done, and a local build always carries the current hook.

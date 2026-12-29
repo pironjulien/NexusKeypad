@@ -70,7 +70,7 @@ public sealed class TelephoneTests
         // version before the change, since only the path was compared.
         const String Chemin = "/sdcard/DCIM/Screenshots/Capture d'essai.jpg";
         var dossier = Dossier();
-        var note = Poser(dossier, "wifi.json", DateTime.UtcNow);
+        var note = Path.Combine(dossier, "wifi.json"); // none yet: the first device
         var (version, rapatriements) = ("1766000000 1000", 0);
         try
         {
@@ -88,7 +88,7 @@ public sealed class TelephoneTests
                     }
 
                     return (0, arguments == "devices" ? "List of devices attached\nUSB\tdevice\n"
-                        : arguments.Contains("ls -t", StringComparison.Ordinal) ? $"{version} {Chemin}\r\n" : "");
+                        : arguments.Contains("ls -t", StringComparison.Ordinal) ? $"USB\r\n{version} {Chemin}\r\n" : "");
                 },
             };
             telephone.Rafraichir();
@@ -125,6 +125,7 @@ public sealed class TelephoneTests
         void Noter(String serie, String adresse = "") => File.WriteAllText(note, $$"""{"serialno":"{{serie}}","address":"{{adresse}}"}""");
         Noter("A");
         var (appareils, photo, rapatries) = ("A\tdevice\n", Ligne + ".jpg\n", new List<String>());
+        String? repond = null; // the phone that answers, when it is not the one adb names
         Action pendantLeRapatriement = () => { };
         var maintenant = DateTime.UtcNow;
         try
@@ -145,7 +146,7 @@ public sealed class TelephoneTests
                         pendantLeRapatriement();
                     }
 
-                    return (0, arguments == "devices" ? "List of devices attached\n" + appareils : arguments.Contains("ls -t", StringComparison.Ordinal) ? photo : "");
+                    return (0, arguments == "devices" ? "List of devices attached\n" + appareils : arguments.Contains("ls -t", StringComparison.Ordinal) ? (repond ?? arguments.Split(' ')[1]) + "\n" + photo : "");
                 },
             };
             telephone.Rafraichir();
@@ -179,12 +180,90 @@ public sealed class TelephoneTests
 
             // A pull from B that ends once A is chosen again.
             photo = Ligne + "_2.jpg\n";
-            pendantLeRapatriement = () => { Noter("A"); telephone.Connecter("adb"); };
+            pendantLeRapatriement = () => Noter("A");
             telephone.Rafraichir();
             Assert.Null(telephone.Derniere);
+
+            // Chosen again once B's photo is on the key: it no longer pastes, even before the next round.
+            pendantLeRapatriement = () => { };
+            Noter("B");
+            telephone.Rafraichir();
+            var deB = telephone.Derniere!;
+            Assert.True(telephone.Collable(deB));
+            Noter("A");
+            Assert.False(telephone.Collable(deB));
+
+            // A note being written, emptied or removed keeps the last choice and lets no other device in.
+            Noter("B");
+            telephone.Rafraichir();
+            (appareils, photo) = ("C\tdevice\n", Ligne + "_3.jpg\n");
+            foreach (var abimee in new[] { "", "{\"serialno\":\"", "{}", "[]", null })
+            {
+                if (abimee is null) { File.Delete(note); } else { File.WriteAllText(note, abimee); }
+                maintenant = maintenant.AddMinutes(3);
+                Assert.Null(telephone.Connecter("adb"));
+                telephone.Rafraichir();
+                Assert.Equal(deB.Fichier, telephone.Derniere?.Fichier);
+                Assert.True(telephone.Collable(deB));
+            }
+
+            // Another phone answers at the address noted for B: its photo is not B's.
+            Noter("B", "10.0.0.42:43333");
+            (appareils, repond) = ("10.0.0.42:43333\tdevice\n", "C");
+            telephone.Rafraichir();
+            Assert.Equal(deB.Fichier, telephone.Derniere?.Fichier);
+            Assert.DoesNotContain("C", rapatries);
+            Assert.DoesNotContain("10.0.0.42:43333", rapatries);
         }
         finally
         {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Une_note_illisible_des_le_demarrage_n_autorise_aucun_telephone()
+    {
+        var dossier = Dossier();
+        try
+        {
+            var note = Poser(dossier, "wifi.json", DateTime.UtcNow);
+            using var telephone = new Telephone
+            {
+                WifiNote = note,
+                Suivi = new(null),
+                Lancer = (_, _, _) => (0, "List of devices attached\nB\tdevice\n"),
+            };
+            Assert.Null(telephone.Connecter("adb"));
+            File.Delete(note);
+            Assert.Equal("B", telephone.Connecter("adb"));
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Un_veilleur_lance_sur_l_ancien_telephone_s_arrete_aussitot()
+    {
+        // B chosen while the watcher checked A's folders: nothing was there to stop yet, and it then listened to A for as long
+        // as A stayed linked. The made-up adb stays open, silent.
+        var dossier = Dossier();
+        var note = Path.Combine(dossier, "wifi.json");
+        File.WriteAllText(note, """{"serialno":"B"}""");
+        var adb = Path.Combine(dossier, "adb.cmd");
+        File.WriteAllText(adb, "@ping -n 30 127.0.0.1 >nul");
+        var telephone = new Telephone { WifiNote = note, Suivi = new(null) };
+        try
+        {
+            var veille = new Thread(() => telephone.Ecouter(adb, "A", "A", ["/x"], () => { })) { IsBackground = true };
+            veille.Start();
+            Assert.True(veille.Join(TimeSpan.FromSeconds(10)));
+        }
+        finally
+        {
+            telephone.Dispose();
             Directory.Delete(dossier, recursive: true);
         }
     }

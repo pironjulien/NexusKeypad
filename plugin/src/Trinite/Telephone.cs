@@ -32,8 +32,9 @@ namespace Loupedeck.TrinitePlugin
 
         // Les images de ces dossiers, extension en majuscules ou non : ls -t les trie toutes ensemble, la plus récente
         // d'abord ; stat donne la date, la taille et le dernier changement (à la nanoseconde) de celle-là, puis son chemin.
+        // En tête, le numéro de série de l'appareil qui répond : la photo est la sienne, quoi que dise la liaison.
         internal static readonly String CommandeDerniere =
-            "ls -t " + String.Join(" ", DossiersTelephone.SelectMany(d => Images.Select(e =>
+            "getprop ro.serialno; ls -t " + String.Join(" ", DossiersTelephone.SelectMany(d => Images.Select(e =>
                 $"{d}/*.{String.Concat(e.Skip(1).Select(c => $"[{c}{Char.ToUpperInvariant(c)}]"))}")))
             + $" 2>/dev/null | grep -v /{Vignette} | head -1 | while IFS= read -r f; do stat -c '%Y %s %z %n' \\\"$f\\\"; done";
 
@@ -56,8 +57,9 @@ namespace Loupedeck.TrinitePlugin
         private Boolean _absent; // la dernière recherche n'a pas trouvé le téléphone
         private Boolean _muet; // adb n'a pas répondu à cette recherche : l'absence n'est pas sûre
         private DateTime _cherche = DateTime.MinValue; // dernière recherche par adb.exe
-        private String? _noteLue; // note de nexus-android à cette recherche
-        private String? _connu; // numéro de série du téléphone noté en dernier
+        private Note? _noteLue; // téléphone noté à cette recherche
+        private readonly Object _lecture = new();
+        private Note? _choisi; // dernier choix lu dans la note
         private readonly HashSet<String> _echouees = []; // adresses essayées en vain depuis la dernière liaison
         private String? _reconnue; // liaison Wi-Fi reconnue à son numéro de série, sur un port autre que celui noté
         private Process? _veilleur;
@@ -123,14 +125,15 @@ namespace Loupedeck.TrinitePlugin
         {
             this._sonde = DateTime.UtcNow;
             var adb = this._adb ??= TrouverAdb();
-            String? serie, connu;
-            lock (this._connexion)
+            if (this.Derniere is { } montree && !this.Collable(montree))
             {
-                serie = adb is null ? null : this.Connecter(adb);
-                connu = this._connu;
+                this.Derniere = null; // autre téléphone choisi, même absent ou sans photo
             }
 
-            if (adb is null || serie is null)
+            var serie = adb is null ? null : this.Connecter(adb);
+            var sortie = adb is null || serie is null ? "" : this.Lancer(adb, $"-s {serie} shell \"{CommandeDerniere}\"", 8000).Sortie;
+            var numero = sortie.Split('\n')[0].Trim();
+            if (adb is null || serie is null || !this.EstChoisi(numero))
             {
                 if (Perdu(DateTime.UtcNow - this._vu))
                 {
@@ -142,7 +145,6 @@ namespace Loupedeck.TrinitePlugin
 
             this._vu = DateTime.UtcNow;
 
-            var (code, sortie) = this.Lancer(adb, $"-s {serie} shell \"{CommandeDerniere}\"", 8000);
             var trouvee = System.Text.RegularExpressions.Regex.Match(sortie, @"^(\d+ \d+ [^/]*)(/sdcard/.*\S)\s*$", System.Text.RegularExpressions.RegexOptions.Multiline);
             if (!trouvee.Success)
             {
@@ -155,7 +157,7 @@ namespace Loupedeck.TrinitePlugin
             var chemin = trouvee.Groups[2].Value;
             var nom = chemin["/sdcard/".Length..].Replace('/', '_');
             var empreinte = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                System.Text.Encoding.UTF8.GetBytes($"{connu ?? serie}\n{trouvee.Groups[1].Value}{chemin}")))[..16];
+                System.Text.Encoding.UTF8.GetBytes($"{numero}\n{trouvee.Groups[1].Value}{chemin}")))[..16];
             var local = Path.Combine(this.Cache, $"{Path.GetFileNameWithoutExtension(nom)}-{empreinte}{Path.GetExtension(nom)}");
             if (local == this.Derniere?.Fichier)
             {
@@ -191,15 +193,11 @@ namespace Loupedeck.TrinitePlugin
             var garde = new[] { this.Derniere?.Fichier, this._copiee, local };
 #endif
             Elaguer(this.Cache, garde, DateTime.UtcNow);
-            var photo = new Photo(local, Miniature(local));
-            lock (this._connexion)
+            var photo = new Photo(local, Miniature(local), numero);
+            this.Derniere = this.Collable(photo) ? photo : null; // un autre téléphone a pu être choisi pendant le rapatriement
+            if (this.Derniere is null)
             {
-                if (connu != this._connu)
-                {
-                    return; // un autre téléphone a été choisi pendant le rapatriement
-                }
-
-                this.Derniere = photo;
+                return;
             }
 
             Mesurer(chemin);
@@ -257,11 +255,12 @@ namespace Loupedeck.TrinitePlugin
                     try
                     {
                         var adb = this._adb ??= TrouverAdb();
+                        var note = this.LireNote();
                         var serie = adb is null ? null : this.Connecter(adb);
                         if (adb is not null && serie is not null
                             && DossiersTelephone.Where(d => this.Lancer(adb, $"-s {serie} shell ls -d {d}", 5000).Sortie.Trim() == d).ToArray() is { Length: > 0 } dossiers)
                         {
-                            this.Ecouter(adb, serie, dossiers, nouvelle);
+                            this.Ecouter(adb, serie, note?.Numero, dossiers, nouvelle);
                         }
                     }
                     catch (Exception e)
@@ -276,7 +275,7 @@ namespace Loupedeck.TrinitePlugin
             fil.Start();
         }
 
-        private void Ecouter(String adb, String serie, String[] dossiers, Action nouvelle)
+        internal void Ecouter(String adb, String serie, String? numero, String[] dossiers, Action nouvelle)
         {
             // w : écriture terminée ; m : fichier arrivé par renommage (photo écrite à part puis déplacée).
             var cibles = String.Join(" ", dossiers.Select(d => d + ":wm"));
@@ -291,7 +290,8 @@ namespace Loupedeck.TrinitePlugin
             try
             {
                 String? ligne;
-                while (!this._fini && (ligne = p.StandardOutput.ReadLine()) is not null)
+                // Relu une fois le veilleur enregistré : un choix fait juste avant n'a trouvé aucun processus à arrêter.
+                while (!this._fini && this.LireNote()?.Numero == numero && (ligne = p.StandardOutput.ReadLine()) is not null)
                 {
                     // « w<TAB>/sdcard/DCIM/Camera<TAB>20261023_163347.jpg »
                     var nom = ligne.Split('\t').LastOrDefault() ?? "";
@@ -329,7 +329,7 @@ namespace Loupedeck.TrinitePlugin
 
             // Préparée dès l'arrivée sur la touche (Rafraichir) : l'appui ne fait plus que la poser dans le presse-papiers.
             var reduite = this.Preparee(photo.Fichier) ?? this.Preparer(photo);
-            return reduite is not null && this.Publier(reduite, "Photo");
+            return reduite is not null && this.Collable(photo) && this.Publier(reduite, "Photo");
         }
 
         // Copie réduite pour l'IA (ImageIa : WebP, ≤ 2000 px, ≤ 3 Mo), toujours dans le cache (lisible des applis du
@@ -474,27 +474,25 @@ namespace Loupedeck.TrinitePlugin
         {
             lock (this._connexion)
             {
-                var texte = this.LireNote();
-                if (texte != this._noteLue)
+                if (this.LireNote() is not { } note)
                 {
-                    this._reconnue = null; // peut-être un autre téléphone noté : numéro de série à revérifier
-                    // Autre téléphone, pas une simple coupure ni un nouveau port : la photo de l'ancien ne se colle plus, et sa
-                    // veille s'arrête (elle reprend sur le nouveau).
-                    if (LireSerie(texte).Connu is { } connu && connu != this._connu)
-                    {
-                        (this._connu, this.Derniere) = (connu, null);
-                        this.ArreterVeilleur();
-                    }
+                    return null;
                 }
 
-                var (maintenant, change) = (this.Maintenant(), this.Suivi.Change() || texte != this._noteLue);
+                if (note.Numero != this._noteLue?.Numero)
+                {
+                    this._reconnue = null; // numéro de série à revérifier
+                    this.ArreterVeilleur(); // la veille reprend sur le nouveau téléphone
+                }
+
+                var (maintenant, change) = (this.Maintenant(), this.Suivi.Change() || note != this._noteLue);
                 if (this._absent && !this._ecoute && !change && !AChercher(maintenant, this._absentJusque, this._cherche, this.Suivi.Actif && !this._muet))
                 {
                     return null;
                 }
 
-                (this._cherche, this._noteLue, this._muet) = (maintenant, texte, false);
-                var serie = this.ConnecterSeul(adb, texte);
+                (this._cherche, this._noteLue, this._muet) = (maintenant, note, false);
+                var serie = this.ConnecterSeul(adb, note);
                 this._absent = serie is null;
                 if (this._absent)
                 {
@@ -513,35 +511,48 @@ namespace Loupedeck.TrinitePlugin
         internal static Boolean AChercher(DateTime maintenant, DateTime absentJusque, DateTime cherche, Boolean suivi) =>
             maintenant >= absentJusque || (!suivi && maintenant - cherche >= TimeSpan.FromSeconds(15));
 
-        private String LireNote()
+        // Téléphone choisi dans nexus-android, et l'adresse de son débogage sans fil. Numero null : aucun n'a encore été choisi,
+        // le premier appareil branché convient.
+        private sealed record Note(String? Numero, String? Adresse);
+
+        // Le téléphone noté à cet instant. Note illisible (en cours d'écriture, tronquée) ou retirée : le dernier choix lu tient ;
+        // illisible sans choix déjà lu : null, aucun appareil ne convient.
+        private Note? LireNote()
         {
-            try
+            lock (this._lecture)
             {
-                return File.ReadAllText(this.WifiNote);
-            }
-            catch (Exception)
-            {
-                return ""; // pas encore de note : premier appareil branché
+                try
+                {
+                    // Partagée : nexus-android la remplace pendant cette lecture sans être refusé.
+                    using var flux = new FileStream(this.WifiNote, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using var note = JsonDocument.Parse(flux);
+                    String? Texte(String nom) => note.RootElement.TryGetProperty(nom, out var v) && v.GetString()?.Trim() is { Length: > 0 } texte ? texte : null;
+                    if ((Texte("serialno") ?? Texte("usb")) is { } numero)
+                    {
+                        this._choisi = new(numero, Texte("address"));
+                    }
+
+                    return this._choisi;
+                }
+                catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    return this._choisi ?? new(null, null);
+                }
+                catch (Exception)
+                {
+                    return this._choisi;
+                }
             }
         }
 
-        private static (String? Connu, String? Adresse) LireSerie(String texte)
-        {
-            try
-            {
-                using var note = JsonDocument.Parse(texte);
-                return (note.RootElement.TryGetProperty("serialno", out var s) ? s.GetString() : null,
-                    note.RootElement.TryGetProperty("address", out var a) ? a.GetString() : null);
-            }
-            catch (Exception)
-            {
-                return (null, null); // pas de note lisible : premier appareil branché
-            }
-        }
+        private Boolean EstChoisi(String numero) => this.LireNote() is { } note && (note.Numero is null || note.Numero == numero);
 
-        private String? ConnecterSeul(String adb, String texte)
+        // Photo du téléphone noté à cet instant : la seule publiée sur la touche et collée.
+        internal Boolean Collable(Photo photo) => this.EstChoisi(photo.Telephone);
+
+        private String? ConnecterSeul(String adb, Note note)
         {
-            var (connu, adresse) = LireSerie(texte);
+            var (connu, adresse) = note;
 
             String Demander(String arguments, Int32 delai = 5000)
             {
@@ -602,7 +613,7 @@ namespace Loupedeck.TrinitePlugin
 
                 this.Lancer(adb, $"disconnect {candidate}", 5000); // une liaison morte sur cette adresse bloquerait connect
                 this.Lancer(adb, $"connect {candidate}", 8000);
-                serie = Present() ?? (appareils.Any(l => l[0] == candidate && l[1] == "device") ? candidate : null);
+                serie = Present(); // jamais un appareil qui répond à cette adresse sans être reconnu
             }
 
             if (serie is null)

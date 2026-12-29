@@ -192,6 +192,20 @@ public sealed class JournalCodexTests
             Vrai(Journal([debut, demande, autre], false, InstantJournal).Item1 == Etat.Autorisation, "autre outil lancé, accord du journal : " + lancement);
         }
 
+        // The end of the requested tool settles it, whatever the journal wrote since; another tool's end does not.
+        static String Finis(String ids) => HookCodex("run", "PostToolUse", heure: "20:50:03.000")[..^1] + ",\"finished_tools\":[" + ids + "]}";
+        var debutA = L("20:50:02.500", "\"type\":\"event_msg\",\"payload\":{\"type\":\"exec_command_begin\",\"call_id\":\"call_a\"}");
+        String[] apres = [debut, demande, debutA, L("20:50:04.000", "\"type\":\"token_usage_record\",\"payload\":{\"input_tokens\":1}"), Sortie("20:50:04.100", "call_b")];
+        Vrai(Fusion(apres, Finis("\"call_b\",\"call_a\"")) == Etat.Travaille, "outil demandé fini au hook, lignes neutres ensuite → ne se rallume pas");
+        Vrai(Fusion(apres, Finis("\"call_b\"")) == Etat.Autorisation, "fin d'un autre outil au hook → l'accord attend toujours");
+        var demandeC = demande.Replace("call_a", "call_c");
+        Vrai(Fusion([.. apres, demandeC], Finis("\"call_a\"")) == Etat.Autorisation, "deux demandes, une seule finie → l'autre attend");
+        foreach (var fin in new[] { Sortie("20:50:04.200", "call_a"), autreFini.Replace("exec-b", "call_a"), debutA.Replace("_begin", "_end") })
+        {
+            Vrai(Journal([.. apres, fin], false, InstantJournal).Item1 == Etat.Travaille, "outil demandé fini au journal seul : " + fin);
+            Vrai(Journal([.. apres, demandeC, fin], false, InstantJournal).Item1 == Etat.Autorisation, "et l'autre demande reste : " + fin);
+        }
+
         // Refused, then the model goes on with a response_item alone: the journal's own request goes out too.
         Vrai(Fusion([debut, demande, Appel("20:50:05.000", "call_c")], perm) == Etat.Travaille, "accord du journal refusé, le modèle continue");
         Vrai(Journal([debut, demande, Appel("20:50:05.000", "call_c")], false, InstantJournal).Item1 == Etat.Travaille, "de même sans hook");
