@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.12.9] - 2026-12-29
+
 ### Fixed
 - The Gmail badge shows only the inbox's unread count: a number in the subject of an open mail, such as *Invoice (2026)*, is no longer taken for it, an open mail no longer hides the count given by NexusBrowser, and counts above 999 are read. The inbox is recognised in English, French, German, Spanish, Italian, Portuguese and Dutch; in another language, the count comes from NexusBrowser.
 - The Calendar and Messages keys no longer close or raise the Gmail window when the open mail's subject names them.
@@ -1350,7 +1352,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.8...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.9...HEAD
+[1.12.9]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.8...v1.12.9
 [1.12.8]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.7...v1.12.8
 [1.12.7]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.6...v1.12.7
 [1.12.6]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.5...v1.12.6
