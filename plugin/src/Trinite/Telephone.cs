@@ -289,6 +289,7 @@ namespace Loupedeck.TrinitePlugin
             this._ecoute = true;
             try
             {
+                nouvelle(); // la liaison a pu consommer un changement de téléphone : le filet attendrait 30 s
                 String? ligne;
                 // Relu une fois le veilleur enregistré : un choix fait juste avant n'a trouvé aucun processus à arrêter.
                 while (!this._fini && this.LireNote()?.Numero == numero && (ligne = p.StandardOutput.ReadLine()) is not null)

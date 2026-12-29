@@ -214,6 +214,15 @@ public sealed class TelephoneTests
             Assert.Equal(deB.Fichier, telephone.Derniere?.Fichier);
             Assert.DoesNotContain("C", rapatries);
             Assert.DoesNotContain("10.0.0.42:43333", rapatries);
+
+            // A chosen again, and linked by the watcher first: the round, which sees no change left, would wait 30 seconds.
+            Noter("A");
+            (appareils, repond) = ("A\tdevice\n", null);
+            Assert.Equal("A", telephone.Connecter("adb"));
+            var adb = Path.Combine(dossier, "adb.cmd");
+            File.WriteAllText(adb, "@exit");
+            telephone.Ecouter(adb, "A", "A", ["/x"], telephone.Rafraichir);
+            Assert.Equal("image de A", File.ReadAllText(telephone.Derniere!.Fichier));
         }
         finally
         {
