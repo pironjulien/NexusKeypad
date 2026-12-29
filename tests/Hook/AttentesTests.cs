@@ -460,4 +460,87 @@ public sealed class AttentesTests : IDisposable
         this.Noter("PreToolUse", "AskUserQuestion", date: question);
         Assert.Equal("run", this.Etat);
     }
+
+    // One more tool event of a sub-agent, close to the last one, while another call holds the session's lock; its outcome.
+    private String VerrouTenu(String evenement, String agent, Double date, String? commande = null)
+    {
+        var charge = new JsonObject { ["session_id"] = "s", ["agent_id"] = agent, ["tool_name"] = "Bash", ["tool_use_id"] = "b1", ["tool_input"] = new JsonObject { ["command"] = commande ?? "ls" } };
+        using var tenu = HookProgram.PrendreVerrou(Path.Combine(this._racine, "claude", "s.lock"));
+        Assert.NotNull(tenu);
+        HookProgram.Noter("claude", evenement, charge, date, this._racine, out var raison);
+        return raison;
+    }
+
+    // 28/12: some thirty sub-agents of one conversation waited for the same lock, and some events were lost after 8 seconds.
+    [Fact]
+    public void L_outil_d_un_sous_agent_qui_ne_change_rien_n_attend_pas_le_verrou()
+    {
+        this.Tour("a1", "a2");
+        Assert.Equal("unchanged", this.VerrouTenu("PreToolUse", "a1", this._date + 0.5));
+        Assert.Equal("unchanged", this.VerrouTenu("PreToolUse", "w1", this._date + 0.5)); // started by a workflow: not followed
+        this.Noter("PostToolBatch", agent: "a1");
+        Assert.Equal("unchanged", this.VerrouTenu("PostToolUse", "a1", this._date - 0.1)); // the end of its batch closed it already
+        this.Noter("PermissionRequest", "Bash", "a2", "git push");
+        var posee = this.Date;
+        Assert.Equal("unchanged", this.VerrouTenu("PreToolUse", "a1", this._date + 30));
+        Assert.Equal(("perm", posee), (this.Etat, this.Date));
+    }
+
+    [Fact]
+    public void L_outil_d_un_sous_agent_qui_change_l_etat_est_toujours_note()
+    {
+        this.Tour("a1");
+        this.Noter("Stop", message: "Lancé.");
+        Assert.Equal("bg", this.Etat);
+        this.Noter("PreToolUse", "Read", "a1", date: this._date += 0.1);
+        Assert.Equal("run", this.Etat);
+        this.Noter("PreToolUse", "Read", "a1", date: this._date += 3); // the key's date follows
+        Assert.Equal(this._date, this.Date);
+
+        // Its answer is noted: a permission written after it stays out, one still waiting goes out.
+        var demande = this._date += 0.1;
+        this.Noter("PostToolUse", "Bash", "a1", "git push", date: this._date += 0.1);
+        this.Noter("PermissionRequest", "Bash", "a1", "git push", date: demande);
+        Assert.Equal("run", this.Etat);
+        this.Noter("PermissionRequest", "Bash", "a1", "git tag", date: this._date += 0.1);
+        Assert.Equal("perm", this.Etat);
+        this.Noter("PostToolUse", "Bash", "a1", "git tag", date: this._date += 0.1);
+        Assert.Equal("run", this.Etat);
+
+        // A permission overtaken by a tool that was not noted still calls.
+        demande = this._date += 0.1;
+        this.Noter("PreToolUse", "Read", "a1", date: this._date += 0.1);
+        this.Noter("PermissionRequest", "Bash", "a1", "git push", date: demande);
+        Assert.Equal("perm", this.Etat);
+    }
+
+    private static readonly String[] Lot = ["PreToolUse", "PostToolUse", "PostToolBatch"];
+
+    // The real race: thirty sub-agents at once, a permission in the middle.
+    [Fact]
+    public async Task Trente_sous_agents_simultanes_ne_perdent_rien()
+    {
+        var agents = Enumerable.Range(0, 30).Select(i => $"a{i}").ToArray();
+        this.Tour(agents);
+        var debut = this._date;
+        var occupes = 0;
+        await Task.WhenAll(agents.Select((agent, n) => Task.Factory.StartNew(() =>
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                foreach (var evenement in Lot)
+                {
+                    var charge = new JsonObject { ["session_id"] = "s", ["agent_id"] = agent, ["tool_name"] = "Read", ["tool_use_id"] = $"{agent}-{i}" };
+                    HookProgram.Noter("claude", evenement, charge, debut + i * 0.1, this._racine, out var raison);
+                    if (raison == "lock_busy") { Interlocked.Increment(ref occupes); }
+                }
+
+                if (n == 7 && i == 2)
+                {
+                    HookProgram.Noter("claude", "PermissionRequest", new JsonObject { ["session_id"] = "s", ["agent_id"] = "w1", ["tool_name"] = "Bash" }, debut + 0.2, this._racine);
+                }
+            }
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+        Assert.Equal((0, "perm"), (occupes, this.Etat));
+    }
 }

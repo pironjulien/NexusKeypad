@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Connecting or disconnecting an AI keeps its JSON settings indented and their accents readable, instead of rewriting them on one line.
 - Claude's key no longer stays lit for an answer, a question or an error that arrives in the conversation you have in front of you: it counts as seen after 3 seconds, as with Codex. With the screen off, or Claude behind another window, it still calls you.
 - Codex's key keeps blinking while an approval waits, even when another tool starts or finishes or Codex writes to its log meanwhile. An approval you refused goes out as soon as Codex continues.
+- With some thirty Claude sub-agents at work in one conversation, the keypad misses fewer of its events: a tool that starts and changes nothing on the key no longer waits its turn behind the others.
 - A question from Antigravity no longer goes unnoticed when it comes just after you switched to another of its conversations, or when you come back to Antigravity straight on another one.
 - An alert seen just before the keypad's plugin restarts no longer lights up again.
 - When the PC goes to sleep as its screen turns off, the keypad no longer goes dead for a few seconds at wake-up.

@@ -729,6 +729,56 @@ public static class Program
         }
     }
 
+    // Âge en secondes où l'outil d'un sous-agent rafraîchit encore la date de la touche (« at », comparée au bord de tour noté
+    // par l'appli) et son propre signe de vie (compté en heures).
+    private const double FraicheurTouche = 2;
+    private const double FraicheurAgent = 60;
+
+    // L'outil d'un sous-agent Claude ne change rien à l'état noté : lu sans verrou, l'événement s'arrête là. Une trentaine de
+    // sous-agents partagent le verrou de leur conversation ; à près de 30 événements par seconde, certains attendaient 8 s et
+    // étaient perdus (28/12). Une réponse d'outil se note toujours (« closed » écarte une autorisation écrite en retard), sauf si
+    // la fin de son lot, déjà notée, vaut pour elle. Au moindre doute, fichier illisible compris : non, le verrou décide.
+    private static bool SansEffet(string evenement, JsonObject charge, double debut, string fichier)
+    {
+        var acteur = Attentes.Acteur(charge);
+        var outil = Outil(charge);
+        if (acteur == Attentes.Conversation || evenement is not ("PreToolUse" or "PostToolUse" or "PostToolUseFailure")
+            || outil is Choix or "TaskStop" || OutilsAgent.Contains(outil) || EtatPour(evenement, charge, []) != "run")
+        {
+            return false;
+        }
+
+        JsonObject note;
+        try
+        {
+            // Lu d'un coup et refermé avant l'analyse : même en partage complet, un lecteur fait refuser le remplacement du
+            // fichier tant qu'il le tient (réessayé, JournalHook.Remplacer).
+            note = JsonNode.Parse(Loupedeck.TrinitePlugin.Connecteurs.LireTexte(fichier)) as JsonObject ?? [];
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+
+        var agents = Objet(note["agents"]);
+        if ((evenement != "PreToolUse" && Nombre(Objet(note["closed"])[acteur]) < debut)
+            || (agents[acteur] is { } signe && debut - Nombre(signe) >= FraicheurAgent))
+        {
+            return false;
+        }
+
+        var attentes = (JsonObject)Objet(note["pending"]).DeepClone();
+        Attentes.Suivre(attentes, evenement, charge, "run", agents, debut);
+        if (!JsonNode.DeepEquals(attentes, Objet(note["pending"])))
+        {
+            return false; // il répond à une demande
+        }
+
+        return Attentes.Premiere(attentes) is { } premiere
+            ? Texte(note["state"]) == premiere.Etat && Nombre(note["at"]) == premiere.At
+            : Texte(note["state"]) == "run" && debut - Nombre(note["at"]) < FraicheurTouche;
+    }
+
     // Écrit l'état sous son verrou ; ignore un événement parti avant celui déjà noté. Renvoie true uniquement
     // lorsqu'un nouveau Stop terminal Claude/AGY justifie sa note. La lecture/écriture seule ne joue aucun son.
     public static bool Noter(string agent, string evenement, JsonObject charge, double debut, string? racine = null) =>
@@ -746,6 +796,11 @@ public static class Program
 
         var fichier = Path.Combine(dossier, session + ".json");
         var verrou = Path.Combine(dossier, session + ".lock");
+        if (agent == "claude" && SansEffet(evenement, charge, debut, fichier))
+        {
+            return false;
+        }
+
         var tenu = PrendreVerrou(verrou);
         if (tenu is null)
         {
