@@ -64,6 +64,50 @@ public sealed class TelephoneTests
     }
 
     [Fact]
+    public void Un_adb_deplace_par_une_mise_a_jour_est_retrouve()
+    {
+        // 30/12/2026: scrcpy 5.0.1 became 5.1 while the pad ran. The adb.exe it had kept was gone with the old folder, every
+        // call failed in silence, and no photo came until Logi's service was restarted.
+        var dossier = Dossier();
+        var (adb, photo) = ("scrcpy-5.0.1", 1);
+        try
+        {
+            using var telephone = new Telephone
+            {
+                WifiNote = Path.Combine(dossier, "wifi.json"),
+                Cache = Path.Combine(dossier, "photos"),
+                Trouver = () => adb,
+                Suivi = new(null),
+                Maintenant = () => DateTime.UtcNow,
+                Lancer = (exe, arguments, _) =>
+                {
+                    if (exe != adb)
+                    {
+                        return (-1, ""); // the file is no longer there
+                    }
+
+                    if (arguments.Contains(" pull ", StringComparison.Ordinal))
+                    {
+                        File.WriteAllText(arguments.Split('"')[3], $"image {photo}");
+                    }
+
+                    return (0, arguments == "devices" ? "List of devices attached\nUSB\tdevice\n"
+                        : arguments.Contains("ls -t", StringComparison.Ordinal) ? $"USB\n1766000000 1000 /sdcard/DCIM/Camera/{photo}.jpg\n" : "");
+                },
+            };
+            telephone.Rafraichir();
+            Assert.Equal("image 1", File.ReadAllText(telephone.Derniere!.Fichier));
+            (adb, photo) = ("scrcpy-5.1", 2);
+            telephone.Rafraichir();
+            Assert.Equal("image 2", File.ReadAllText(telephone.Derniere!.Fichier));
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Une_image_modifiee_sous_le_meme_nom_est_rapatriee_de_nouveau()
     {
         // A screenshot cropped or masked on the phone, then saved over the original: the key kept showing and pasting the
@@ -78,7 +122,7 @@ public sealed class TelephoneTests
             {
                 WifiNote = note,
                 Cache = Path.Combine(dossier, "photos"),
-                _adb = "adb",
+                Trouver = () => "adb",
                 Suivi = new(null),
                 Lancer = (_, arguments, _) =>
                 {
@@ -134,7 +178,7 @@ public sealed class TelephoneTests
             {
                 WifiNote = note,
                 Cache = Path.Combine(dossier, "photos"),
-                _adb = "adb",
+                Trouver = () => "adb",
                 Maintenant = () => maintenant,
                 Suivi = new(null),
                 Lancer = (_, arguments, _) =>

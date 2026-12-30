@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The phone's photo keeps arriving after an update of adb, or of scrcpy when its folder comes first in the PATH: the keypad kept calling the adb of the deleted folder, and showed no new photo until Logi's plugin service was restarted.
+
 ## [1.12.9] - 2026-12-29
 
 ### Fixed

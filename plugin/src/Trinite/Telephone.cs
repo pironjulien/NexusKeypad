@@ -44,7 +44,10 @@ namespace Loupedeck.TrinitePlugin
 
         internal String WifiNote { private get; init; } = Path.Combine(Maison, ".nexus", "nexus-android", "wifi.json");
 
-        // Remplacés par les tests : l'heure, le lancement d'adb et le suivi de son serveur.
+        // Remplacés par les tests : l'heure, la recherche d'adb, son lancement et le suivi de son serveur. adb est cherché à
+        // chaque tour, jamais retenu : une mise à jour de scrcpy, dont le dossier du PATH porte la version, a supprimé celui
+        // que le pad avait retenu, et plus aucune photo n'arrivait jusqu'à la relance du service Logi (30/12).
+        internal Func<String?> Trouver { private get; init; } = TrouverAdb;
         internal Func<DateTime> Maintenant { private get; init; } = () => DateTime.UtcNow;
         internal Func<String, String, Int32, (Int32 Code, String Sortie)> Lancer { private get; init; } = Executer;
         internal SuiviAdb Suivi { get; init; } = new(SuiviAdb.Port(Environment.GetEnvironmentVariable("ADB_SERVER_SOCKET"),
@@ -52,7 +55,6 @@ namespace Loupedeck.TrinitePlugin
 
         private readonly Object _copie = new();
         private readonly Object _connexion = new();
-        internal String? _adb;
         private DateTime _absentJusque = DateTime.MinValue;
         private Boolean _absent; // la dernière recherche n'a pas trouvé le téléphone
         private Boolean _muet; // adb n'a pas répondu à cette recherche : l'absence n'est pas sûre
@@ -72,7 +74,7 @@ namespace Loupedeck.TrinitePlugin
         // téléphone joignable.
         public (Int32 Mails, Int32 Messages)? Notifications()
         {
-            var adb = this._adb ??= TrouverAdb();
+            var adb = this.Trouver();
             var serie = adb is null ? null : this.Connecter(adb);
             if (adb is null || serie is null)
             {
@@ -124,7 +126,7 @@ namespace Loupedeck.TrinitePlugin
         public void Rafraichir()
         {
             this._sonde = DateTime.UtcNow;
-            var adb = this._adb ??= TrouverAdb();
+            var adb = this.Trouver();
             if (this.Derniere is { } montree && !this.Collable(montree))
             {
                 this.Derniere = null; // autre téléphone choisi, même absent ou sans photo
@@ -254,7 +256,7 @@ namespace Loupedeck.TrinitePlugin
                 {
                     try
                     {
-                        var adb = this._adb ??= TrouverAdb();
+                        var adb = this.Trouver();
                         var note = this.LireNote();
                         var serie = adb is null ? null : this.Connecter(adb);
                         if (adb is not null && serie is not null
