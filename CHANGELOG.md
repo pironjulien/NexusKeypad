@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- On a busy PC, an approval or a question that arrives while an AI app is saving its settings is no longer missed: they are read again for up to a second, instead of 300 ms.
+
 ## [1.12.10] - 2026-12-30
 
 ### Fixed

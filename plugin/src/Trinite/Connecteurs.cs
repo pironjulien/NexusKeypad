@@ -163,10 +163,10 @@ namespace Loupedeck.TrinitePlugin
         }
 
         // Réglages que leur appli est en train d'enregistrer (fichier pris, ou absent, vide ou coupé depuis un instant) : relus
-        // pendant 300 ms au plus. Un seul essai faisait croire le connecteur coupé : l'événement du hook (une autorisation,
+        // pendant 1 s au plus (300 ms ne suffisaient pas sur une machine chargée, 30/12). Un seul essai faisait croire le connecteur coupé : l'événement du hook (une autorisation,
         // une question) était perdu sans trace. Un fichier abîmé pour de bon échoue tout de suite, comme avant. « incomplet » :
         // lecture réussie à laquelle il manque ce qu'on y cherche (un config.toml coupé reste un TOML valable).
-        private const Int32 EssaisReglages = 10;
+        private const Int32 EssaisReglages = 34;
 
         private static T Relire<T>(String chemin, Func<T> lire, Func<T, Boolean>? incomplet = null)
         {
