@@ -109,6 +109,23 @@ namespace Loupedeck.TrinitePlugin
             return aine is not null;
         }
 
+        // Un tour meurt avec son appli, sans hook de fin : un travail plus ancien que le lancement actuel (ou appli fermée) est
+        // fini. Une demande du relais livrée puis coupée par un redémarrage d'Antigravity montrait « au travail » et l'échange
+        // Claude → Antigravity pendant 2 h, sans rien dans l'appli (14/11) ; de même pour Claude et Codex (01/01/2027).
+        private DateTime? DemarrageAppli(Int32 agent) => this.LanceeMaintenant(agent) ? Demarrage(this._lancees[agent]) : DateTime.MaxValue;
+
+        internal static DateTime? Demarrage(Process? appli)
+        {
+            try
+            {
+                return appli?.StartTime.ToUniversalTime();
+            }
+            catch (Exception)
+            {
+                return null; // heure illisible : le hook ou le journal seul fait foi
+            }
+        }
+
         // « claude.exe » est aussi le nom du moteur Claude Code (claude-code\<version>\claude.exe, ~\.local\bin\claude.exe),
         // lancé hors de l'appli : maintenance NexusSystem à l'ouverture de session (« claude plugin update »), terminal,
         // autre outil. Pris pour l'appli, il allumait la tête et le quota de Claude au démarrage du PC, appli pas encore

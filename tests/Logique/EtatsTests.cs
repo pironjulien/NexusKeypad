@@ -119,6 +119,39 @@ public sealed class EtatsTests
         Vrai(Observateur.Rang(C(0, Etat.Fini)) > Observateur.Rang(C(0, Etat.Travaille)), "une fin à voir reste avant le travail");
     }
 
+    [Theory]
+    [InlineData("run", Etat.Travaille)]
+    [InlineData("ask", Etat.Travaille)]
+    [InlineData("bg", Etat.EnFond)]
+    public void Un_travail_d_avant_le_lancement_de_l_appli_est_fini(String note, Etat vivant)
+    {
+        // The app was cut off in the middle of its work, then reopened: no hook ever ended it, and the key showed it for 2 h.
+        var quand = Maintenant.AddMinutes(-10);
+        Assert.Equal(Etat.Repos, Observateur.Traduire(note, quand, debutAppli: quand.AddMinutes(1)));
+        Assert.Equal(Etat.Repos, Observateur.Traduire(note, quand, debutAppli: DateTime.MaxValue)); // app closed
+        Assert.Equal(vivant, Observateur.Traduire(note, quand, debutAppli: quand.AddMinutes(-1)));
+        Assert.Equal(vivant, Observateur.Traduire(note, quand, debutAppli: null)); // start time unreadable: the 2 h stay
+        Assert.Equal(Etat.Repos, Observateur.Traduire(note, Maintenant.AddHours(-3), debutAppli: Maintenant.AddHours(-4)));
+    }
+
+    [Theory]
+    [InlineData("wait", Etat.Attend)]
+    [InlineData("perm", Etat.Autorisation)]
+    [InlineData("done", Etat.Fini)]
+    [InlineData("error", Etat.Erreur)]
+    [InlineData("limit", Etat.Limite)]
+    public void Le_lancement_de_l_appli_n_eteint_que_le_travail(String note, Etat attendu) =>
+        Assert.Equal(attendu, Observateur.Traduire(note, Maintenant.AddMinutes(-10), debutAppli: Maintenant));
+
+    [Fact]
+    public void Heure_de_lancement_d_une_appli()
+    {
+        using var moi = System.Diagnostics.Process.GetCurrentProcess();
+        Assert.Equal(moi.StartTime.ToUniversalTime(), Observateur.Demarrage(moi));
+        Assert.Null(Observateur.Demarrage(null));
+        Assert.Null(Observateur.Demarrage(new System.Diagnostics.Process())); // unreadable
+    }
+
     [Fact]
     public void Vue_notee_par_Antigravity_lue_sans_son_port()
     {

@@ -42,6 +42,7 @@ namespace Loupedeck.TrinitePlugin
                 this._indexCodex = (File.GetLastWriteTimeUtc(index), noms);
             }
 
+            var demarrage = this.DemarrageAppli(1);
             foreach (var f in this.JournauxCodex())
             {
                 {
@@ -65,7 +66,7 @@ namespace Loupedeck.TrinitePlugin
                     }
 
                     var relais = ChatDuRelais(id, entete, this.ConversationsRelais());
-                    var (etat, depuis) = this.EtatCodexGarde(f, relais, id);
+                    var (etat, depuis) = this.EtatCodexGarde(f, relais, id, demarrage);
                     if (relais && etat is not (Etat.Travaille or Etat.EnFond or Etat.Attend or Etat.Autorisation) && DateTime.UtcNow - f.LastWriteTimeUtc > TimeSpan.FromHours(12))
                     {
                         continue; // un réveil du relais ne reste « actif » que 12 h après son dernier message
@@ -296,8 +297,9 @@ namespace Loupedeck.TrinitePlugin
         // État d'un chat Codex, suivi pas à pas dans son journal : seules les lignes ajoutées depuis la lecture précédente sont
         // lues (un tour dépasse souvent 256 Ko : 57 sur 92 le 24/10, jusqu'à 20 Mo ; lire seulement la fin le donnait au
         // repos en plein travail). Le temps fait aussi passer au repos : travail sans écriture depuis 2 h (Codex fermé en
-        // plein tour), fin ou question de plus de 12 h.
-        private (Etat, DateTime) EtatCodexGarde(FileInfo f, Boolean relais, String session)
+        // plein tour), fin ou question de plus de 12 h. demarrage : lancement de l'appli actuelle ; un travail sans aucun signe
+        // depuis lui est mort avec l'appli d'avant. Pas pour un chat du relais, qui tourne dans le serveur du relais.
+        internal (Etat, DateTime) EtatCodexGarde(FileInfo f, Boolean relais, String session, DateTime? demarrage = null)
         {
             this._etatsCodex.TryGetValue(f.FullName, out var suivi);
             if (suivi is null || f.Length < suivi.Position)
@@ -359,8 +361,11 @@ namespace Loupedeck.TrinitePlugin
             var (etat, depuis) = suivi.Effectif(relais, DateTime.UtcNow, hook);
             var silence = DateTime.UtcNow - suivi.Grandi;
             var age = DateTime.UtcNow - depuis;
+            // La date d'écriture peut être en retard : une ligne ou un hook plus récents comptent aussi.
+            var signe = new[] { suivi.Grandi, suivi.DernierEvenement, depuis }.Max();
             return etat switch
             {
+                Etat.Travaille or Etat.EnFond when !relais && demarrage > signe => (Etat.Repos, depuis),
                 Etat.Travaille or Etat.EnFond when silence > TimeSpan.FromHours(2) => (Etat.Repos, depuis),
                 Etat.Fini when age > TimeSpan.FromHours(12) => (Etat.Repos, depuis),
                 Etat.Attend or Etat.Autorisation when age > Fenetre => (Etat.Repos, depuis),
@@ -426,7 +431,7 @@ namespace Loupedeck.TrinitePlugin
             private readonly HashSet<String> _demandes = []; // appels (call_id) dont cet accord attend la réponse
             private DateTime _debutTour = DateTime.MinValue;
             private String? _tour;
-            private DateTime _dernierEvenement = DateTime.MinValue;
+            public DateTime DernierEvenement { get; private set; } = DateTime.MinValue;
             private DateTime _derniereEtape = DateTime.MinValue; // le modèle a continué : début de tour, réflexion, message, appel
             private Boolean _tourTermine;
 
@@ -480,7 +485,7 @@ namespace Loupedeck.TrinitePlugin
                     // écrits après elle ne l'éteignent pas (29/12/2026).
                     var enAttente = noteEtat is "perm" or "wait";
                     if (enAttente) { quand = Demande(h, noteEtat!, quand); }
-                    if (quand < (enAttente ? this._derniereEtape : this._dernierEvenement) || quand > maintenant) { return journal; }
+                    if (quand < (enAttente ? this._derniereEtape : this.DernierEvenement) || quand > maintenant) { return journal; }
                     var evenement = h.GetProperty("event").GetString();
                     if (evenement is not ("UserPromptSubmit" or "PreToolUse" or "PostToolUse" or "PermissionRequest"
                         or "SubagentStart" or "SubagentStop" or "Stop" or "Interrupt" or "SessionStart" or "SessionEnd"))
@@ -555,7 +560,7 @@ namespace Loupedeck.TrinitePlugin
             public void Lire(String ligne, DateTime parDefaut)
             {
                 var quand = Horodatage(ligne) ?? parDefaut;
-                if (quand > this._dernierEvenement) { this._dernierEvenement = quand; }
+                if (quand > this.DernierEvenement) { this.DernierEvenement = quand; }
                 if (ligne.Contains("\"response_item\"", StringComparison.Ordinal))
                 {
                     if (Etapes.Any(e => ligne.Contains(e, StringComparison.Ordinal))) { this.Continuer(quand); }

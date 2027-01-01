@@ -440,8 +440,11 @@ namespace Loupedeck.TrinitePlugin
         // « bg » : le Stop de Claude a laissé des tâches ou des sous-agents en arrière-plan, qui le réveilleront (08/11).
         // Un tour en cours reste « au travail », même arrêté sur une commande longue : choix de Julien, une session qui
         // travaille anime le pad (11/11).
-        internal static Etat Traduire(String etat, DateTime quand, DateTime? finTour = null) => (etat, DateTime.UtcNow - quand) switch
+        // debutAppli : lancement de l'appli actuelle (DemarrageAppli). Ce qui travaillait avant lui est mort avec l'appli d'avant,
+        // tâches en fond comprises ; à part de finTour, qui suit aussi le Stop d'un vrai « bg ». Une demande n'est pas touchée.
+        internal static Etat Traduire(String etat, DateTime quand, DateTime? finTour = null, DateTime? debutAppli = null) => (etat, DateTime.UtcNow - quand) switch
         {
+            ("run" or "ask" or "bg", _) when debutAppli > quand => Etat.Repos,
             ("run" or "ask", _) when finTour > quand => Etat.Repos,
             ("bg", var age) when age < TimeSpan.FromHours(2) => Etat.EnFond,
             // Une demande attend tant que l'utilisateur n'est pas revenu (une nuit, un week-end) : éteinte à 12 h, la touche

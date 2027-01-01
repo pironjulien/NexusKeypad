@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.12.12] - 2027-01-01
+
+### Fixed
+- After Claude or Codex was cut off in the middle of its work (crash, forced close), its key no longer shows it at work for up to two hours once the app is open again: work noted before the app started counts as over, as it already did for Antigravity. Questions and approvals keep waiting for you.
+
 ## [1.12.11] - 2027-01-01
 
 ### Fixed
@@ -1364,7 +1369,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.11...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.12...HEAD
+[1.12.12]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.11...v1.12.12
 [1.12.11]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.10...v1.12.11
 [1.12.10]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.9...v1.12.10
 [1.12.9]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.8...v1.12.9

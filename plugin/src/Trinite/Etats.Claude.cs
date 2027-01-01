@@ -62,6 +62,7 @@ namespace Loupedeck.TrinitePlugin
             var orgParCli = new Dictionary<String, String>(StringComparer.Ordinal);
             String? orgAffichee = null;
             var brutes = new List<Conversation>();
+            var demarrage = this.DemarrageAppli(0);
             foreach (var fichier in Directory.EnumerateFiles(racine, "local_*.json", SearchOption.AllDirectories))
             {
                 var ecrit = File.GetLastWriteTimeUtc(fichier);
@@ -89,7 +90,7 @@ namespace Loupedeck.TrinitePlugin
                 }
 
                 var hook = cli is not null ? Hook("claude", cli) : null;
-                var etat = hook is { } h ? Traduire(h.Etat, h.Quand, Instant(Champ(meta, "lastTurnEdgeAt"))) : Etat.Repos;
+                var etat = hook is { } h ? Traduire(h.Etat, h.Quand, Instant(Champ(meta, "lastTurnEdgeAt")), demarrage) : Etat.Repos;
                 if (etat is Etat.Fini or Etat.Attend && cli is not null)
                 {
                     etat = this.SelonResumeClaude(fichier, ecrit, HookReponse("claude", cli), etat);

@@ -56,6 +56,34 @@ public sealed class JournalCodexTests
         Vrai(Journal([debut, Appel("20:59:10.000", "c1"), fin], false, InstantJournal).Item1 == Etat.Fini, "tour fini → l'appel ouvert ne compte plus");
     }
 
+    // Work written 10 minutes ago, then the app started "lancement" minutes ago (null: start time unreadable).
+    [Theory]
+    [InlineData("task_started", 5, false, 10, Etat.Repos)] // cut off, then reopened
+    [InlineData("task_started", 0, false, 10, Etat.Repos)]
+    [InlineData("task_started", 20, false, 10, Etat.Travaille)] // long silent command in the running app
+    [InlineData("task_started", 20, false, 30, Etat.Travaille)] // Windows is late on the file's date: the line counts
+    [InlineData("task_started", 5, true, 10, Etat.Travaille)] // relay chat: it runs in the relay's server, not in the app
+    [InlineData("task_started", null, false, 10, Etat.Travaille)]
+    [InlineData("exec_approval_request", 5, false, 10, Etat.Autorisation)]
+    [InlineData("request_user_input", 5, false, 10, Etat.Attend)]
+    public void Un_travail_de_Codex_d_avant_le_lancement_de_l_appli_est_fini(String type, Int32? lancement, Boolean relais, Int32 ecrit, Etat attendu)
+    {
+        var maintenant = DateTime.UtcNow;
+        var dossier = Directory.CreateTempSubdirectory("nexuskeypad-codex-");
+        try
+        {
+            var journal = Path.Combine(dossier.FullName, "rollout.jsonl");
+            File.WriteAllText(journal, $$$"""{"timestamp":"{{{maintenant.AddMinutes(-10):yyyy-MM-ddTHH:mm:ss.fff}}}Z","type":"event_msg","payload":{"type":"{{{type}}}"}}""" + "\n");
+            File.SetLastWriteTimeUtc(journal, maintenant.AddMinutes(-ecrit));
+            var demarrage = lancement is { } minutes ? maintenant.AddMinutes(-minutes) : (DateTime?)null;
+            Assert.Equal(attendu, new Observateur(dossier.FullName).EtatCodexGarde(new FileInfo(journal), relais, Guid.NewGuid().ToString(), demarrage).Item1);
+        }
+        finally
+        {
+            dossier.Delete(true);
+        }
+    }
+
     [Fact]
     public void Questions_async_jusqu_a_leur_reponse()
     {
