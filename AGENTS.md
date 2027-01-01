@@ -47,7 +47,7 @@
   The AI that ships an update approves it itself on the user's PCs, in the background (NexusWindows), without asking: the user's standing
   order of 2026-12-30. Only for NexusKeypad, already approved once on that PC, in the stable release the maintenance has just installed
   with every check green. Any other plugin, a first installation, or a build that is not that release still needs the user's yes. Way:
-  MX Keypad > Personnaliser les touches > Toutes les actions > NexusKeypad > Approuver et charger, then read in the pad's log that
+  `outils\approuver.ps1` (exit code 0: the installed version runs). By hand if Options+ changes: MX Keypad > Personnaliser les touches > Toutes les actions > NexusKeypad > Approuver et charger, then read in the pad's log that
   the new version started, and close the window.
   1.12.0 and earlier loaded without it: Logi Plugin Service 6.5, installed on 2026-12-17, came between the two.
   A release is finished once it is installed and approved on both of the user's PCs (the second was forgotten for 1.12.2
