@@ -3,7 +3,8 @@
 #
 #   outils\pad.ps1 capture [2]          -> path of the image of the 9 keys (page 1, or 2)
 #   outils\pad.ps1 --reel appui <1-18>  -> simulated press (pad places: 1 Codex, 2 Claude, 3 Antigravity, 4-6 their quotas,
-#                                          7 Capture, 8 Photo, 9 Dictation; 10-18: page 2)
+#                                          7 Capture, 8 Photo, 9 Dictation; page 2: 10-12 volume, 13 Gmail, 14 Calendar,
+#                                          15 Messages, 16 CPU and RAM (opens Task Manager), 17 updates, 18 website)
 #   outils\pad.ps1 etat                 -> summary of the last reading
 #   outils\pad.ps1 cadence [1-60]       -> animation rate (images per second) for a bench, and images sent so far
 #   outils\pad.ps1 snapshot             -> dated JSON cache, without titles or any extra UI reading

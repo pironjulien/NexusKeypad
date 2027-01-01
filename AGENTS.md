@@ -52,6 +52,8 @@
   1.12.0 and earlier loaded without it: Logi Plugin Service 6.5, installed on 2026-12-17, came between the two.
   A release is finished once it is installed and approved on both of the user's PCs (the second was forgotten for 1.12.2
   and 1.12.3, yellow triangles on 2026-12-22); over SSH, act in the user's session (interactive task), never session 0.
+- The AI tries a key itself, never the user: one short question if it changes something on the PC (the updates key installs them), then
+  `outils\pad.ps1 --reel appui <place>` and the outcome read in the pad's log (the user's remark of 2027-01-01).
 - Options+ stuck on `Initializing application`: its agent hangs, without its pipe `logitech_kiros_agent-…` (2026-12-22).
   Traced at a start on 2026-12-22: the pipe is there from sign-in and goes at the very second Remote Desktop takes over the
   session opened on the PC itself; an agent restarted inside Remote Desktop survives later reconnections. The pad keeps working.
