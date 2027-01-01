@@ -5,8 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.12.11] - 2027-01-01
+
 ### Fixed
 - On a busy PC, an approval or a question that arrives while an AI app is saving its settings is no longer missed: they are read again for up to a second, instead of 300 ms.
+- The updates key opens the Microsoft Store and Windows Update reliably: on the first press after the keypad started, one of the two could fail to open because both were launched at the same moment.
+- When an updates page cannot be opened, the updates key no longer waits up to two and a half minutes for it: it reports the failure as soon as the other page is done.
 
 ## [1.12.10] - 2026-12-30
 
@@ -1360,7 +1364,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.10...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.11...HEAD
+[1.12.11]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.10...v1.12.11
 [1.12.10]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.9...v1.12.10
 [1.12.9]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.8...v1.12.9
 [1.12.8]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.7...v1.12.8

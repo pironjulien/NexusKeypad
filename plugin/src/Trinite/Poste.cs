@@ -229,13 +229,17 @@ namespace Loupedeck.TrinitePlugin
         // ses processus pas encore créés à la première reprise), reprise de nouveau toutes les 2 s tant qu'aucun bouton
         // n'a répondu. Sondage toutes les 0,5 s les 10 premières secondes, puis toutes les 2 s (chaque sondage parcourt la
         // fenêtre).
-        private static IssueMiseAJour Page(String nom, String adresse, String[] titres, String[] rechercher, String[] installer,
+        internal static IssueMiseAJour Page(String nom, String adresse, String[] titres, String[] rechercher, String[] installer,
             String[] aJour, Int32 attente, String[] proposees, String[] erreurs, IntPtr moniteur, System.Threading.CancellationToken arret)
         {
             var issue = IssueMiseAJour.Inconnue;
             try
             {
-                Gestes.Lancer(adresse);
+                if (!Gestes.Lancer(adresse))
+                {
+                    return IssueMiseAJour.Echec; // page jamais ouverte : rien à attendre, l'erreur est déjà au journal
+                }
+
                 var fenetre = IntPtr.Zero;
                 for (var i = 0; i < 40 && fenetre == IntPtr.Zero && !arret.IsCancellationRequested; i++)
                 {

@@ -49,4 +49,15 @@ public sealed class PosteTests
             Releve.Sortie = vraie;
         }
     }
+
+    [Fact]
+    public void Page_de_mises_a_jour_jamais_lancee_echoue_aussitot()
+    {
+        // An empty target is refused before anything is launched; the key kept waiting for the page (20 s for its window,
+        // up to 150 s when the app's window was already open).
+        var debut = Environment.TickCount64;
+        Assert.Equal(Releve.IssueMiseAJour.Echec, Releve.Page("essai", "", ["nexuskeypad-test"], [], [], [], 1, [], [],
+            IntPtr.Zero, TestContext.Current.CancellationToken));
+        Assert.InRange(Environment.TickCount64 - debut, 0, 5000);
+    }
 }

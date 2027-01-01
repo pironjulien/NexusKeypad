@@ -948,19 +948,24 @@ namespace Loupedeck.TrinitePlugin
         private static extern Boolean BringWindowToTop(IntPtr hWnd);
 
         // Ouvre une appli, un lien ou une adresse (shell:… par l'Explorateur), sans attendre ; le seul lanceur du plugin.
-        public static void Lancer(String cible)
+        // Faux : rien n'a été lancé (l'erreur est au journal). Vrai aussi quand l'Explorateur a reçu l'ordre sans répondre :
+        // la cible a pu s'ouvrir.
+        public static Boolean Lancer(String cible)
         {
+            var transmis = false;
             try
             {
                 var shell = cible.StartsWith("shell:", StringComparison.Ordinal);
                 UserApplication.Start(new ProcessStartInfo(shell ? "explorer.exe" : cible)
                 {
                     Arguments = shell ? UserApplication.ArgumentString(cible) : "",
-                }, () => { });
+                }, () => transmis = true);
+                return true;
             }
             catch (Exception e)
             {
                 PluginLog.Error(e, $"lancement de {cible}");
+                return transmis;
             }
         }
 
