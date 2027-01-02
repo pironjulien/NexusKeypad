@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.12.13] - 2027-01-02
+
+### Fixed
+- Claude app: in Bypass permissions, opening a session you asked Claude for no longer shows the "Allow Claude to start the session" card because of this plugin. Its hook on tool starts named no tool, so the app took it for one that may cover every tool, and asked.
+  The key shows the same states. Only when Claude wakes up by itself and begins with an MCP tool does it show Claude at work at that tool's end instead of its start.
+
 ## [1.12.12] - 2027-01-01
 
 ### Fixed
@@ -1369,7 +1375,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `test.ps1`: plugin build, rendering of every key, logic and hook rules; builds against the LogiPluginApi NuGet
   package when the Logi service is not installed (CI).
 
-[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.12...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.13...HEAD
+[1.12.13]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.12...v1.12.13
 [1.12.12]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.11...v1.12.12
 [1.12.11]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.10...v1.12.11
 [1.12.10]: https://github.com/pironjulien/NexusKeypad/compare/v1.12.9...v1.12.10

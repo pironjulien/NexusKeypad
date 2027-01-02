@@ -34,6 +34,7 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "AskUserQuestion|ExitPlanMode|EnterPlanMode|Agent|Task|TaskOutput|TaskStop|TodoWrite|Workflow|SendMessage|SendUserFile|Monitor|Skill|ToolSearch|Bash|PowerShell|Read|Edit|Write|MultiEdit|NotebookEdit|Glob|Grep|LSP|WebFetch|WebSearch|ScheduleWakeup|EnterWorktree|ExitWorktree|ListMcpResourcesTool|ReadMcpResourceTool|mcp__ccd_turn__update_plan|mcp__ccd_turn__wrap_up",
         "hooks": [
           {
             "type": "command",

@@ -50,11 +50,31 @@ public sealed class HooksClaudeTests : IDisposable
         Assert.Equal(14, Hooks.Count);
         foreach (var (evenement, groupes) in Hooks)
         {
-            Assert.DoesNotContain("powershell", groupes!.ToJsonString(), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("powershell", groupes![0]!["hooks"]!.ToJsonString(), StringComparison.OrdinalIgnoreCase); // the matcher names the PowerShell tool
             Assert.Equal((0, ""), this.Lancer(evenement));
             var accuse = JsonNode.Parse(File.ReadAllText(Path.Combine(this._profil, ".nexus", "trinite", "diagnostics", "claude", "s1.json")))!;
             Assert.Equal(evenement, accuse["event"]!.GetValue<String>());
         }
+    }
+
+    // In Bypass permissions, the Claude app opens the session Claude was asked for without a card only when no PreToolUse hook
+    // could cover that tool. No matcher, or any sign beyond these, counts as covering every tool: exact names only.
+    [Fact]
+    public void Le_filtre_de_PreToolUse_ne_fait_pas_redemander_l_accord_d_ouvrir_une_session()
+    {
+        var filtre = Hooks["PreToolUse"]![0]!["matcher"]!.GetValue<String>();
+        Assert.Matches("^[a-zA-Z0-9_|, -]+$", filtre);
+        var outils = filtre.Split('|');
+        // What the key reads before a tool: a question, the end-of-turn box, a sub-agent, and the tools a turn starts with.
+        foreach (var outil in new[] { "AskUserQuestion", "mcp__ccd_turn__wrap_up", "mcp__ccd_turn__update_plan", "Agent", "Task", "Bash", "PowerShell", "Read", "ToolSearch" })
+        {
+            Assert.Contains(outil, outils);
+        }
+
+        Assert.DoesNotContain("mcp__ccd_session__start_session", outils);
+        // The other tools (MCP servers) still show Claude at work when they end.
+        Assert.Null(Hooks["PostToolUse"]![0]!["matcher"]);
+        Assert.Null(Hooks["PostToolUseFailure"]![0]!["matcher"]);
     }
 
     [Fact]
